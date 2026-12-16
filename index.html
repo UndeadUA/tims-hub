@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tim's Hub">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#d01012">
+<title>Tim's Hub</title>
+<meta name="claude:search" content="A personal all-in-one dashboard app with sections for home, a LEGO resale stock and profit tracker with a photo buy-scanner, school grades and a study timer, guitar practice with a metronome, and small everyday tools. It looks like a bold red and yellow app with a tab bar, similar to a personal start page or life dashboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121212);--card:light-dark(#f4f4f2,#1d1d1d);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#555555,#b0b0b0);
+--line:light-dark(#dddddd,#333333);--red:light-dark(#d01012,#ff4a4c);--yel:#ffd500;--yink:#111111;--ok:light-dark(#127a3a,#5fd38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h2{font-size:34px}h3{font-size:20px;margin-bottom:10px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top,0)}
+header .wrap{display:flex;align-items:center;gap:12px;padding-block:14px;flex-wrap:wrap}
+header h1{font-size:26px;margin-right:auto}
+.studs{width:30px;height:30px;background:var(--yel);border-radius:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px}
+.studs i{background:#e6c000;border-radius:50%}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom,0)}
+nav a{flex:1;max-width:160px;text-align:center;padding:12px 2px;color:var(--soft);text-decoration:none;font-weight:600;font-size:14px;border-top:3px solid transparent;min-height:52px}
+nav a[aria-current=page]{color:var(--ink);border-top-color:var(--red)}
+@media(min-width:900px){nav{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line)}body{padding-bottom:40px}nav a{border-top:0;border-bottom:3px solid transparent}nav a[aria-current=page]{border-bottom-color:var(--red)}}
+section{padding:22px 0}
+.hero{background:var(--yel);color:var(--yink);padding:26px 0}
+.hero h2{font-size:clamp(32px,6vw,52px)}
+.hero p{margin:6px 0 0;font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
+.stat{background:#fff;color:#111;border-radius:10px;padding:12px 14px}
+.stat b{display:block;font:700 28px/1.1 "Space Grotesk",sans-serif}
+.stat span{font-size:13.5px;color:#444}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.card{background:var(--card);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
+label{font-size:13.5px;font-weight:600;color:var(--soft);display:grid;gap:3px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.p{background:var(--red);border-color:var(--red);color:#fff}
+button.s{min-height:36px;padding:0 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+ul.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.list li{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 10px}
+ul.list li span{flex:1;overflow-wrap:anywhere}
+ul.list li.done span{text-decoration:line-through;color:var(--soft)}
+.muted{color:var(--soft);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:14.5px}
+th{font-size:13px;color:var(--soft)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pos{color:var(--ok)}.neg{color:var(--red)}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:var(--red)}
+.big{font:700 56px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.note{background:var(--yel);color:#111;padding:10px 14px;border-radius:8px;margin:12px 0}
+.scan img{max-height:220px;border-radius:8px;margin-top:8px}
+.result{margin-top:12px;background:var(--bg);border-radius:8px;padding:12px}
+.links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration-color:var(--red)}
+.links small{display:block;font-weight:400;color:var(--soft)}
+.pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--yel);color:#111;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Tim's Hub</h1><span id="sync" class="muted" style="color:#fff">Connecting…</span></div></header>
+<nav id="nav">
+<a href="#home">Home</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
+</nav>
+<div id="notice" class="wrap" hidden><div class="note" id="noticeText"></div></div>
+
+<main>
+<!-- HOME -->
+<div id="v-home" class="view">
+  <div class="hero"><div class="wrap">
+    <h2 id="hello">Today</h2>
+    <p id="today"></p>
+    <div class="stats" id="homeStats"></div>
+  </div></div>
+  <section class="wrap grid">
+    <div class="card">
+      <h3>To-do and notes</h3>
+      <form id="todoForm" class="row"><input id="todoIn" placeholder="Add something…" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
+      <ul class="list" id="todoList" style="margin-top:10px"></ul>
+    </div>
+    <div class="card">
+      <h3>Needs attention</h3>
+      <ul class="list" id="attn"></ul>
+    </div>
+  </section>
+</div>
+
+<!-- LEGO -->
+<div id="v-lego" class="view" hidden>
+  <section class="wrap">
+    <h2>LEGO</h2>
+    <div class="stats" id="legoStats" style="margin-bottom:16px"></div>
+    <div class="grid">
+      <div class="card scan">
+        <h3>Buy-scanner</h3>
+        <p class="muted">Take a photo of a fig or set. You get the ID, a price estimate from recent sales, and the most you should pay. Needs your Claude API key (Tools tab).</p>
+        <div class="f">
+          <label>Photo<input type="file" id="scanFile" accept="image/*" capture="environment"></label>
+          <label>Target profit (%)<input id="tMargin" inputmode="decimal" value="40"></label>
+          <label>Your shipping cost (€)<input id="tShip" inputmode="decimal" value="4.50"></label>
+        </div>
+        <img id="scanImg" alt="" hidden>
+        <div class="row" style="margin-top:10px"><button class="p" id="scanBtn" disabled>Identify and price</button></div>
+        <div id="scanOut"></div>
+      </div>
+      <div class="card">
+        <h3>Tax report counter, <span id="yr"></span></h3>
+        <p class="muted">Each platform reports you to the Finanzamt once you hit 30 sales or €2,000 in a year there.</p>
+        <div id="dac7"></div>
+        <h3 style="margin-top:14px">Profit by platform</h3>
+        <div id="byPlat"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3 id="legoFormTitle">Add item</h3>
+      <form id="legoForm">
+        <div class="f">
+          <label>BrickLink no.<input id="l_ref" placeholder="njo0109" autocomplete="off"></label>
+          <label>Name<input id="l_name" required autocomplete="off"></label>
+          <label>Status<select id="l_status"><option>In stock</option><option>Listed</option><option>Sold</option></select></label>
+          <label>Platform<select id="l_plat"><option value="">None</option><option>eBay</option><option>Vinted</option><option>Kleinanzeigen</option><option>Other</option></select></label>
+          <label>Bought for (€)<input id="l_buy" inputmode="decimal"></label>
+          <label>Listed at (€)<input id="l_ask" inputmode="decimal"></label>
+          <label>Sold for (€)<input id="l_sold" inputmode="decimal"></label>
+          <label>Shipping and fees (€)<input id="l_fees" inputmode="decimal"></label>
+          <label>Listed on<input id="l_listed" type="date"></label>
+          <label>Sold on<input id="l_date" type="date"></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button class="p" id="legoSave">Add item</button><button type="button" id="legoCancel" hidden>Cancel</button><button type="button" id="legoDel" hidden class="neg">Delete</button></div>
+      </form>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between"><h3>Stock and sales</h3>
+        <select id="legoFilter" style="width:auto"><option value="">All</option><option>In stock</option><option>Listed</option><option>Sold</option></select></div>
+      <div class="scroll"><table><thead><tr><th>Item</th><th>Status</th><th class="n">Bought</th><th class="n">Ask/sold</th><th class="n">Profit</th><th></th></tr></thead><tbody id="legoRows"></tbody></table></div>
+    </div>
+  </section>
+</div>
+
+<!-- SCHOOL -->
+<div id="v-school" class="view" hidden>
+  <section class="wrap">
+    <h2>School</h2>
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>Abitur countdown</h3>
+        <div class="big" id="abiDays">–</div>
+        <p class="muted" id="abiLbl">Set the date of your first Abitur exam.</p>
+        <label>First exam<input type="date" id="abiDate"></label>
+      </div>
+      <div class="card">
+        <h3>Study timer</h3>
+        <div class="big" id="tmr">25:00</div>
+        <div class="f" style="margin-top:10px">
+          <label>Subject<input id="tSub" placeholder="Physik" autocomplete="off"></label>
+          <label>Minutes<input id="tMin" inputmode="numeric" value="25"></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button class="p" id="tGo">Start</button><button id="tStop">Stop</button></div>
+        <div id="studyLog" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Grades (points 0–15)</h3>
+      <form id="gForm" class="f">
+        <label>Subject<input id="g_sub" required autocomplete="off"></label>
+        <label>Points<input id="g_pts" inputmode="numeric" required></label>
+        <label>Semester<select id="g_sem"><option>Q1.1</option><option>Q1.2</option><option>Q2.1</option><option>Q2.2</option><option>Other</option></select></label>
+        <label>Course<select id="g_lk"><option value="">Grundkurs</option><option value="1">Leistungskurs</option></select></label>
+        <label>&nbsp;<button class="p">Add grade</button></label>
+      </form>
+      <div id="gOut" style="margin-top:12px"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Abitur grade calculator</h3>
+      <p class="muted">Block I uses the Q-phase grades above, with Leistungskurs grades counted double. Block II is your five exams, each points × 4. Enter the points you expect.</p>
+      <div class="f" id="exams"></div>
+      <div class="stats" id="abiCalc" style="margin-top:12px"></div>
+      <p class="muted" id="abiHint"></p>
+    </div>
+  </section>
+</div>
+
+<!-- LIFE -->
+<div id="v-life" class="view" hidden>
+  <section class="wrap">
+    <h2>Life</h2>
+    <div class="stats" id="mStats" style="margin:16px 0"></div>
+    <div class="grid">
+      <div class="card">
+        <h3>Money ledger</h3>
+        <form id="mForm">
+          <div class="f">
+            <label>Type<select id="m_type"><option value="out">Spent</option><option value="in">Received</option></select></label>
+            <label>Amount (€)<input id="m_amt" inputmode="decimal" required></label>
+            <label>Category<select id="m_cat"><option>LEGO buy</option><option>LEGO sale</option><option>Shipping</option><option>Food</option><option>Going out</option><option>Clothes</option><option>Games</option><option>School</option><option>Pocket money</option><option>Other</option></select></label>
+            <label>Whose money<select id="m_who"><option value="me">Mine</option><option value="lego">LEGO pot (me + dad)</option></select></label>
+            <label>Date<input id="m_date" type="date"></label>
+            <label>Note<input id="m_note" autocomplete="off"></label>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="p">Add</button></div>
+        </form>
+        <h3 style="margin-top:16px">Where it went this month</h3>
+        <div id="mCats"></div>
+      </div>
+      <div class="card">
+        <h3>LEGO pot split</h3>
+        <label>Your share of LEGO profit (%)<input id="split" inputmode="numeric"></label>
+        <div id="splitOut" style="margin-top:10px"></div>
+        <h3 style="margin-top:16px">Recent</h3>
+        <ul class="list" id="mList"></ul>
+      </div>
+      <div class="card">
+        <h3>Habits</h3>
+        <form id="hForm" class="row"><input id="hIn" placeholder="New habit, e.g. 10k steps" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
+        <ul class="list" id="hList" style="margin-top:10px"></ul>
+      </div>
+      <div class="card">
+        <h3>Gym log</h3>
+        <form id="wForm" class="f">
+          <label>Exercise<input id="w_ex" list="exList" required autocomplete="off"></label>
+          <label>Weight (kg)<input id="w_kg" inputmode="decimal"></label>
+          <label>Sets × reps<input id="w_sr" placeholder="3×8" autocomplete="off"></label>
+          <label>&nbsp;<button class="p">Log</button></label>
+        </form>
+        <datalist id="exList"></datalist>
+        <div id="wOut" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- GUITAR -->
+<div id="v-guitar" class="view" hidden>
+  <section class="wrap">
+    <h2>Guitar</h2>
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>Metronome</h3>
+        <div class="big"><span id="bpmV">80</span> <span style="font-size:20px">BPM</span></div>
+        <input type="range" id="bpm" min="40" max="220" value="80" style="padding:0">
+        <div class="row" style="margin-top:10px"><button id="bpmDn">−5</button><button class="p" id="metGo">Start</button><button id="bpmUp">+5</button>
+        <label style="flex-direction:row;display:flex;gap:6px;align-items:center">Beats<select id="beats" style="width:auto"><option>4</option><option>3</option><option>6</option></select></label></div>
+      </div>
+      <div class="card">
+        <h3>Tuning tones</h3>
+        <p class="muted">Tap a string to hear its note and tune to it by ear. Standard tuning, E A D G B E.</p>
+        <div class="row" id="tones"></div>
+      </div>
+      <div class="card">
+        <h3>Practice log</h3>
+        <div class="stats" id="gStats" style="margin:0 0 12px"></div>
+        <form id="pForm" class="f">
+          <label>Minutes<input id="p_min" inputmode="numeric" required value="20"></label>
+          <label>What<input id="p_what" placeholder="Barre chords, song…" autocomplete="off"></label>
+          <label>&nbsp;<button class="p">Log</button></label>
+        </form>
+        <ul class="list" id="pList" style="margin-top:10px"></ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- TOOLS -->
+<div id="v-tools" class="view" hidden>
+  <section class="wrap">
+    <h2>Tools</h2>
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>EUR ↔ UAH</h3>
+        <div class="f">
+          <label>EUR<input id="cEur" inputmode="decimal" value="10"></label>
+          <label>UAH<input id="cUah" inputmode="decimal"></label>
+          <label>1 EUR = UAH<input id="cRate" inputmode="decimal" value="48"></label>
+        </div>
+        <p class="muted">Set the rate yourself. It's remembered.</p>
+      </div>
+      <div class="card">
+        <h3>Units</h3>
+        <div class="f">
+          <label>Value<input id="uVal" inputmode="decimal" value="1"></label>
+          <label>Convert<select id="uKind">
+            <option value="in-cm">inch → cm</option><option value="cm-in">cm → inch</option>
+            <option value="lb-kg">lb → kg</option><option value="kg-lb">kg → lb</option>
+            <option value="mi-km">mile → km</option><option value="km-mi">km → mile</option>
+            <option value="f-c">°F → °C</option><option value="c-f">°C → °F</option></select></label>
+        </div>
+        <div class="big" id="uOut" style="font-size:36px;margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3>Backup and settings</h3>
+        <p class="muted">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over.</p>
+        <div class="row"><button class="p" id="bkExport">Export backup</button><label style="display:inline-block"><span class="muted">Import file</span><input type="file" id="bkImport" accept=".json,application/json"></label></div>
+        <p class="muted" id="bkMsg"></p>
+        <label style="margin-top:10px">Claude API key for the scanner<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+        <p class="muted">Stored only on this device. Each scan costs a few cents on your Anthropic account.</p>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>My tools</h3>
+        <div class="grid" id="toolDash"></div>
+      </div>
+      <div class="card links">
+        <h3>Pages and docs</h3>
+        <p class="muted">These open on claude.ai, so they need a device that can open artifacts.</p>
+        <a href="https://claude.ai/artifact/5cxfEMn2ZwDVTjqN8wCtMq" target="_blank" rel="noopener">Tim's Workbench<small>Extensions and scripts: Minifig Lookup, Vinted Repost, Crosslister, Kleinanzeigen monitor</small></a>
+        <a href="https://claude.ai/artifact/X7EzH64cQAWN3oxyrzaB6f" target="_blank" rel="noopener">LEGO Sales Ledger<small>Your older sales records</small></a>
+        <a href="https://claude.ai/artifact/4FrMXnweGev9gyHxf4whUG" target="_blank" rel="noopener">BrickLink parts store plan<small>Christian's lot</small></a>
+        <a href="https://claude.ai/artifact/3sDAB7BASqz1ghvciELkbh" target="_blank" rel="noopener">Chess trainer</a>
+        <a href="https://claude.ai/artifact/QYYM1nQxL3Gj42GV6aLmqh" target="_blank" rel="noopener">Grades sheet, 11th grade</a>
+        <a href="https://claude.ai/artifact/T52gfCehCPUUjvD6YsqBhn" target="_blank" rel="noopener">Don't Touch game plan</a>
+        <a href="https://claude.ai/artifact/M2ddgNn1hSaVigdctzCpW5" target="_blank" rel="noopener">Invoker AutoHotkey guide</a>
+      </div>
+    </div>
+  </section>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eurF=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"});
+const eur=n=>typeof n==="number"&&isFinite(n)?eurF.format(n):"–";
+const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return isFinite(n)?n:null};
+const pad=n=>String(n).padStart(2,"0");
+const localDate=(d=new Date())=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parseDay=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Date(y,m-1,d)};
+const daysBetween=(a,b)=>Math.round((parseDay(b)-parseDay(a))/864e5);
+const ls={get(k,d){try{const v=localStorage.getItem("hub-"+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("hub-"+k,v)}catch(e){}}};
+
+const S={todos:[],lego:[],grades:[],practice:[],study:[],money:[],habits:[],workouts:[],settings:{}};
+let db=null;
+function notice(m){$("notice").hidden=!m;$("noticeText").textContent=m||""}
+
+/* ---- routing ---- */
+const VIEWS=["home","lego","school","life","guitar","tools"];
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
+  VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
+  document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
+  window.scrollTo(0,0)}
+window.addEventListener("hashchange",route);route();
+
+/* ---- data helpers ---- */
+function add(col,data){if(!db){return Promise.resolve()}return db.collection(col).add(Object.assign({createdAt:Date.now()},data)).catch(e=>notice("Could not save: "+(e.message||e)))}
+function put(col,id,data){if(!db)return Promise.resolve();return db.doc(col+"/"+id).set(data).catch(e=>notice("Could not save: "+(e.message||e)))}
+function del(col,id){if(!db)return Promise.resolve();return db.doc(col+"/"+id).delete().catch(e=>notice("Could not delete: "+(e.message||e)))}
+const strip=o=>{const c=Object.assign({},o);delete c.id;return c};
+
+/* ---- LEGO calcs ---- */
+const profit=p=>p.status==="Sold"&&typeof p.sold==="number"&&typeof p.buy==="number"?p.sold-p.buy-(p.fees||0):null;
+function legoNums(){
+  const L=S.lego,now=localDate(),yr=now.slice(0,4),mo=now.slice(0,7);
+  const sold=L.filter(p=>p.status==="Sold");
+  const held=L.filter(p=>p.status!=="Sold");
+  const sum=(a,f)=>a.reduce((t,p)=>t+(typeof p[f]==="number"?p[f]:0),0);
+  const monthProfit=sold.filter(p=>String(p.date||"").startsWith(mo)).reduce((t,p)=>t+(profit(p)||0),0);
+  const yearSold=sold.filter(p=>String(p.date||"").startsWith(yr));
+  const stale=L.filter(p=>p.status==="Listed"&&p.listed&&daysBetween(p.listed,now)>=30);
+  return {sold,held,sum,monthProfit,yearSold,stale,yr,
+    totalProfit:sold.reduce((t,p)=>t+(profit(p)||0),0),revenue:sum(sold,"sold")}
+}
+function stat(b,s){return `<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`}
+
+/* ---- HOME ---- */
+function renderHome(){
+  const d=new Date(),h=d.getHours();
+  $("hello").textContent=(h<11?"Morning":h<18?"Hi":"Evening")+", Tim";
+  $("today").textContent=d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  const n=legoNums(),abi=S.settings.abiDate,today=localDate();
+  const abiTxt=abi?Math.max(0,daysBetween(today,abi))+" days":"Set date";
+  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+stat(String(n.held.length),"LEGO items held")+stat(abiTxt,"to the Abitur")+stat(streak()+" days","guitar streak");
+  const open=S.todos.filter(t=>!t.done).sort((a,b)=>a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).slice(-5);
+  $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
+  const at=[];
+  n.stale.forEach(p=>at.push(`Repost on ${esc(p.platform||"Vinted")}: ${esc(p.name)} (listed ${daysBetween(p.listed,today)} days)`));
+  ["eBay","Vinted","Kleinanzeigen"].forEach(pl=>{const a=n.yearSold.filter(p=>p.platform===pl);const r=a.reduce((t,p)=>t+(p.sold||0),0);
+    if(a.length>=24||r>=1600)at.push(`${pl}: ${a.length} sales, ${eur(r)} this year. Close to the reporting limit.`)});
+  if(!practicedToday())at.push("No guitar practice logged today.");
+  $("attn").innerHTML=at.map(x=>`<li><span>${x}</span></li>`).join("")||`<li class="muted">All clear.</li>`;
+}
+$("todoForm").addEventListener("submit",e=>{e.preventDefault();const v=$("todoIn").value.trim();if(!v)return;add("todos",{text:v,done:false});$("todoIn").value=""});
+$("todoList").addEventListener("click",e=>{const t=e.target;
+  if(t.dataset.t){const x=S.todos.find(q=>q.id===t.dataset.t);if(x)put("todos",x.id,Object.assign(strip(x),{done:t.checked}))}
+  if(t.dataset.tdel)del("todos",t.dataset.tdel)});
+
+/* ---- LEGO view ---- */
+let editId=null;
+const LF=["ref","name","status","plat","buy","ask","sold","fees","listed","date"];
+function fillForm(p){editId=p?p.id:null;
+  $("l_ref").value=p?.ref||"";$("l_name").value=p?.name||"";$("l_status").value=p?.status||"In stock";$("l_plat").value=p?.platform||"";
+  ["buy","ask","sold","fees"].forEach(k=>$("l_"+k).value=p&&typeof p[k]==="number"?String(p[k]).replace(".",","):"");
+  $("l_listed").value=p?.listed||"";$("l_date").value=p?.date||"";
+  $("legoFormTitle").textContent=p?"Edit item":"Add item";$("legoSave").textContent=p?"Save":"Add item";
+  $("legoCancel").hidden=$("legoDel").hidden=!p;$("legoDel").textContent="Delete";$("legoDel").dataset.armed=""}
+$("legoForm").addEventListener("submit",e=>{e.preventDefault();
+  const o={ref:$("l_ref").value.trim(),name:$("l_name").value.trim(),status:$("l_status").value,platform:$("l_plat").value,listed:$("l_listed").value,date:$("l_date").value};
+  if(!o.name)return;
+  ["buy","ask","sold","fees"].forEach(k=>{const n=num($("l_"+k).value);if(n!=null)o[k]=n});
+  if(o.status==="Sold"&&!o.date)o.date=localDate();
+  if(o.status==="Listed"&&!o.listed)o.listed=localDate();
+  if(editId){const old=S.lego.find(x=>x.id===editId);put("lego",editId,Object.assign({createdAt:old?.createdAt||Date.now()},o))}else add("lego",o);
+  fillForm(null)});
+$("legoCancel").addEventListener("click",()=>fillForm(null));
+$("legoDel").addEventListener("click",()=>{const b=$("legoDel");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Tap again to delete";return}del("lego",editId);fillForm(null)});
+$("legoFilter").addEventListener("change",renderLego);
+$("legoRows").addEventListener("click",e=>{const id=e.target.dataset.edit;if(!id)return;fillForm(S.lego.find(x=>x.id===id));$("legoForm").scrollIntoView({block:"center"})});
+
+function renderLego(){
+  const n=legoNums();
+  $("yr").textContent=n.yr;
+  const kr=n.sold.filter(p=>profit(p)!=null).reduce((t,p)=>t+p.sold,0),margin=kr>0?Math.round(n.totalProfit/kr*100)+"%":"–";
+  $("legoStats").innerHTML=stat(String(n.held.length),"held, cost "+eur(n.sum(n.held,"buy")))+stat(eur(n.monthProfit),"profit this month")+stat(eur(n.revenue),n.sold.length+" sold, revenue")+stat(eur(n.totalProfit),"profit where cost is known, margin "+margin)+stat(String(n.stale.length),"listed 30+ days");
+  $("dac7").innerHTML=["eBay","Vinted","Kleinanzeigen"].map(pl=>{const a=n.yearSold.filter(p=>p.platform===pl),r=a.reduce((t,p)=>t+(p.sold||0),0);
+    const pc=Math.min(100,Math.max(a.length/30,r/2000)*100);
+    return `<div><div class="row" style="justify-content:space-between"><b>${pl}</b><span class="muted">${a.length}/30 sales · ${eur(r)} / 2.000 €</span></div><div class="bar"><i style="width:${pc.toFixed(0)}%"></i></div></div>`}).join("");
+  const plats=["eBay","Vinted","Kleinanzeigen","Other"].map(pl=>{const a=n.sold.filter(p=>p.platform===pl);return {pl,c:a.length,pr:a.reduce((t,p)=>t+(profit(p)||0),0)}}).filter(x=>x.c);
+  const mx=Math.max(1,...plats.map(x=>Math.abs(x.pr)));
+  $("byPlat").innerHTML=plats.length?plats.map(x=>`<div><div class="row" style="justify-content:space-between"><b>${x.pl}</b><span class="${x.pr>=0?"pos":"neg"}">${eur(x.pr)} · ${x.c} sold</span></div><div class="bar"><i style="width:${(Math.abs(x.pr)/mx*100).toFixed(0)}%"></i></div></div>`).join(""):`<p class="muted">Mark items as sold to see this.</p>`;
+  const f=$("legoFilter").value;
+  const rows=S.lego.filter(p=>!f||p.status===f).sort((a,b)=>String(b.date||b.listed||"").localeCompare(String(a.date||a.listed||""))||(b.createdAt||0)-(a.createdAt||0));
+  const today=localDate();
+  $("legoRows").innerHTML=rows.map(p=>{const pr=profit(p),stale=p.status==="Listed"&&p.listed&&daysBetween(p.listed,today)>=30;
+    const ref=p.ref?`<a href="https://www.bricklink.com/v2/search.page?q=${encodeURIComponent(p.ref)}" target="_blank" rel="noopener">${esc(p.ref)}</a> · `:"";
+    return `<tr><td>${ref}${esc(p.name)}${stale?' <span class="pill">repost</span>':""}</td><td>${esc(p.status)}${p.platform?" · "+esc(p.platform):""}</td><td class="n">${eur(p.buy)}</td><td class="n">${eur(p.status==="Sold"?p.sold:p.ask)}</td><td class="n ${pr==null?"":pr>=0?"pos":"neg"}">${pr==null?"–":eur(pr)}</td><td class="n"><button class="s" data-edit="${esc(p.id)}">Edit</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">No items yet. Add your first one above.</td></tr>`;
+}
+
+/* ---- scanner ---- */
+let scanBlob=null,sample=true;
+const apiKey=()=>ls.get("apikey","");
+function toB64(blob){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.85).split(",")[1])};img.onerror=()=>no(new Error("Could not read that photo."));img.src=URL.createObjectURL(blob)})}
+async function askClaude(prompt,blob){
+  const key=apiKey();if(!key)throw new Error("Add your Claude API key in the Tools tab first.");
+  const data=await toB64(blob);
+  const messages=[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data}},{type:"text",text:prompt}]}];
+  for(let i=0;i<4;i++){
+    const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","anthropic-beta":"server-side-fallback-2026-07-01"},
+      body:JSON.stringify({model:"claude-opus-5-5",max_tokens:16000,output_config:{effort:"low"},fallbacks:"default",tools:[{type:"web_search_20260318",name:"web_search",max_uses:4}],messages})});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(res.status===401?"The API key was rejected. Check it in the Tools tab.":res.status===429?"Too many scans right now. Try again in a minute.":(j.error&&j.error.message)||("Error "+res.status));
+    if(j.stop_reason==="refusal")throw new Error("Claude declined this one. Try another photo.");
+    if(j.stop_reason==="pause_turn"){messages.push({role:"assistant",content:j.content});continue}
+    const txt=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+    const a=txt.indexOf("{"),b=txt.lastIndexOf("}");
+    if(a<0||b<a)throw new Error("Couldn't read the answer. Try again.");
+    return JSON.parse(txt.slice(a,b+1));
+  }
+  throw new Error("The search took too long. Try again.");
+}
+$("tMargin").value=ls.get("margin","40");$("tShip").value=ls.get("ship","4.50");
+$("tMargin").addEventListener("change",()=>ls.set("margin",$("tMargin").value));
+$("tShip").addEventListener("change",()=>ls.set("ship",$("tShip").value));
+$("scanFile").addEventListener("change",()=>{const f=$("scanFile").files[0];if(!f)return;scanBlob=f;
+  const img=$("scanImg");img.src=URL.createObjectURL(f);img.hidden=false;$("scanBtn").disabled=false;$("scanOut").textContent=""});
+$("scanBtn").addEventListener("click",async()=>{
+  if(!scanBlob)return;
+  const out=$("scanOut");out.innerHTML=`<div class="result muted">Identifying and checking recent prices…</div>`;$("scanBtn").disabled=true;
+  try{
+    const prompt=`You identify LEGO items from a photo for a reseller in Germany. Identify the minifigure, set or part. Then search for its recent used and new sold prices (BrickLink price guide last 6 months, eBay.de sold listings) in EUR.
+Reply with ONLY one JSON object, no other text: {"name":string,"bricklink_id":string,"type":"minifig"|"set"|"part"|"unknown","confidence":"high"|"medium"|"low","used_avg_eur":number|null,"new_avg_eur":number|null,"price_note":string,"sources":[{"title":string,"url":string}]}. If you can't identify it, set type "unknown" and explain in price_note. Never invent a price: use null if you found none.`;
+    const r=await askClaude(prompt,scanBlob);
+    showScan(r||{});
+  }catch(e){out.innerHTML=`<div class="result">${esc(e.code==="rate_limited"?"Too many scans right now. Try again in a minute.":"Scan failed: "+(e.message||e))}</div>`}
+  $("scanBtn").disabled=false});
+function showScan(r){
+  const ship=num($("tShip").value)||0,m=(num($("tMargin").value)||0)/100;
+  const used=typeof r.used_avg_eur==="number"?r.used_avg_eur:null;
+  const maxBuy=used!=null?Math.max(0,(used-ship)/(1+m)):null;
+  const src=(Array.isArray(r.sources)?r.sources:[]).filter(s=>/^https:\/\//.test(s.url||"")).slice(0,4).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join(" · ");
+  const id=r.bricklink_id?`<a href="https://www.bricklink.com/v2/search.page?q=${encodeURIComponent(r.bricklink_id)}" target="_blank" rel="noopener">${esc(r.bricklink_id)}</a>`:"no ID";
+  $("scanOut").innerHTML=`<div class="result"><b>${esc(r.name||"Not identified")}</b> · ${id} <span class="pill">${esc(r.confidence||"?")} confidence</span>
+  <div class="f" style="margin-top:10px">${stat(eur(used),"used, recent avg")}${stat(eur(r.new_avg_eur),"new, recent avg")}${stat(eur(maxBuy),"max to pay")}</div>
+  <p class="muted">${esc(r.price_note||"")} Estimate only: check the BrickLink price guide before you pay much.</p>${src?`<p class="muted">Sources: ${src}</p>`:""}
+  <button class="s" id="scanAdd">Add to stock</button></div>`;
+  $("scanAdd").addEventListener("click",()=>{fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.bricklink_id||"";if(used!=null)$("l_ask").value=String(used).replace(".",",");$("legoForm").scrollIntoView({block:"center"});$("l_buy").focus()});
+}
+
+/* ---- SCHOOL ---- */
+$("abiDate").addEventListener("change",()=>{if(!db)return;S.settings.abiDate=$("abiDate").value;put("settings","main",S.settings)});
+function renderSchool(){
+  const a=S.settings.abiDate;$("abiDate").value=a||"";
+  if(a){const d=daysBetween(localDate(),a);$("abiDays").textContent=Math.max(0,d);$("abiLbl").textContent=d>=0?"days until "+parseDay(a).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}):"Done!"}
+  else{$("abiDays").textContent="–";$("abiLbl").textContent="Set the date of your first Abitur exam."}
+  const G=S.grades;
+  if(!G.length){$("gOut").innerHTML=`<p class="muted">No grades yet.</p>`}else{
+    const subs=[...new Set(G.map(g=>g.subject))].sort();
+    const avg=G.reduce((t,g)=>t+g.points,0)/G.length;
+    const note=p=>Math.max(1,Math.min(6,(17-p)/3)).toFixed(1).replace(".",",");
+    $("gOut").innerHTML=`<p><b>Average ${avg.toFixed(1)} points</b> (about grade ${note(avg)})</p><div class="scroll"><table><thead><tr><th>Subject</th><th class="n">Avg</th><th>Grades</th></tr></thead><tbody>`+
+      subs.map(s=>{const a=G.filter(g=>g.subject===s);const av=a.reduce((t,g)=>t+g.points,0)/a.length;
+        return `<tr><td>${esc(s)}</td><td class="n">${av.toFixed(1)}</td><td>${a.map(g=>`<button class="s" data-gdel="${esc(g.id)}" title="Delete">${esc(g.sem)}: ${g.points}${g.lk?" LK":""}</button>`).join(" ")}</td></tr>`}).join("")+`</tbody></table></div><p class="muted">Tap a grade to delete it.</p>`}
+  const wk=Date.now()-7*864e5,by={};
+  S.study.filter(x=>x.createdAt>wk).forEach(x=>by[x.subject]=(by[x.subject]||0)+x.minutes);
+  const e=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
+  $("studyLog").innerHTML=e.length?`<b>Last 7 days</b>`+e.map(([s,m])=>`<div class="row" style="justify-content:space-between"><span>${esc(s)}</span><span class="muted">${Math.floor(m/60)}h ${m%60}m</span></div><div class="bar"><i style="width:${(m/mx*100).toFixed(0)}%"></i></div>`).join(""):`<p class="muted">Finished sessions are logged here.</p>`;
+}
+$("gForm").addEventListener("submit",e=>{e.preventDefault();const p=num($("g_pts").value);const s=$("g_sub").value.trim();
+  if(!s||p==null||p<0||p>15){notice("Points must be 0 to 15.");return}notice("");add("grades",{subject:s,points:Math.round(p),sem:$("g_sem").value,lk:!!$("g_lk").value});$("g_pts").value=""});
+$("gOut").addEventListener("click",e=>{const id=e.target.dataset.gdel;if(id)del("grades",id)});
+let tEnd=0,tInt=0,tLen=0;
+let actx=null;
+function beep(f=880,dur=.08,when=0){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.3;o.connect(g).connect(actx.destination);const t=actx.currentTime+when;o.start(t);g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.stop(t+dur)}catch(e){}}
+function tick(){const left=Math.max(0,tEnd-Date.now());$("tmr").textContent=pad(Math.floor(left/6e4))+":"+pad(Math.floor(left/1e3)%60);
+  if(!left){clearInterval(tInt);tInt=0;$("tGo").textContent="Start";beep(660,.3);beep(880,.3,.35);add("study",{subject:$("tSub").value.trim()||"General",minutes:tLen});ls.set("sub",$("tSub").value)}}
+$("tSub").value=ls.get("sub","");
+$("tGo").addEventListener("click",()=>{if(tInt)return;tLen=Math.max(1,Math.round(num($("tMin").value)||25));tEnd=Date.now()+tLen*6e4;beep(880,.05);tInt=setInterval(tick,250);$("tGo").textContent="Running";tick()});
+$("tStop").addEventListener("click",()=>{if(!tInt)return;clearInterval(tInt);tInt=0;$("tGo").textContent="Start";
+  const m=Math.round(tLen-(tEnd-Date.now())/6e4);if(m>=5)add("study",{subject:$("tSub").value.trim()||"General",minutes:m});$("tmr").textContent=pad(tLen)+":00"});
+
+/* ---- GUITAR ---- */
+let metOn=false,metNext=0,metBeat=0,metT=0;
+const bpm=()=>+$("bpm").value;
+function setBpm(v){$("bpm").value=Math.max(40,Math.min(220,v));$("bpmV").textContent=$("bpm").value;ls.set("bpm",$("bpm").value)}
+setBpm(+ls.get("bpm","80"));
+$("bpm").addEventListener("input",()=>setBpm(bpm()));
+$("bpmDn").addEventListener("click",()=>setBpm(bpm()-5));$("bpmUp").addEventListener("click",()=>setBpm(bpm()+5));
+function sched(){while(metNext<actx.currentTime+.12){const b=+$("beats").value;beep(metBeat%b===0?1320:880,.05,metNext-actx.currentTime);metNext+=60/bpm();metBeat++}}
+$("metGo").addEventListener("click",()=>{if(metOn){metOn=false;clearInterval(metT);$("metGo").textContent="Start";return}
+  try{actx=actx||new AudioContext();actx.resume()}catch(e){notice("Sound isn't available here.");return}
+  metOn=true;metBeat=0;metNext=actx.currentTime+.05;metT=setInterval(sched,25);$("metGo").textContent="Stop"});
+function days(){return new Set(S.practice.map(p=>p.day))}
+function practicedToday(){return days().has(localDate())}
+function streak(){const d=days();let n=0;const t=new Date();if(!d.has(localDate(t)))t.setDate(t.getDate()-1);while(d.has(localDate(t))){n++;t.setDate(t.getDate()-1)}return n}
+function renderGuitar(){
+  const wk=Date.now()-7*864e5,mins=S.practice.filter(p=>p.createdAt>wk).reduce((t,p)=>t+p.minutes,0);
+  $("gStats").innerHTML=stat(streak()+" days","streak")+stat(mins+" min","last 7 days");
+  $("pList").innerHTML=S.practice.slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,8).map(p=>`<li><span>${esc(p.day)} · ${p.minutes} min${p.what?" · "+esc(p.what):""}</span><button class="s" data-pdel="${esc(p.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No sessions yet.</li>`;
+}
+$("pForm").addEventListener("submit",e=>{e.preventDefault();const m=num($("p_min").value);if(!m||m<=0)return;add("practice",{minutes:Math.round(m),what:$("p_what").value.trim(),day:localDate()});$("p_what").value=""});
+$("pList").addEventListener("click",e=>{const id=e.target.dataset.pdel;if(id)del("practice",id)});
+
+/* ---- TOOLS ---- */
+$("cRate").value=ls.get("rate","48");
+const conv=src=>{const r=num($("cRate").value)||0;ls.set("rate",$("cRate").value);
+  if(src==="uah"){const u=num($("cUah").value);$("cEur").value=u!=null&&r?(u/r).toFixed(2):""}else{const e=num($("cEur").value);$("cUah").value=e!=null?(e*r).toFixed(2):""}};
+$("cEur").addEventListener("input",()=>conv("eur"));$("cRate").addEventListener("input",()=>conv("eur"));$("cUah").addEventListener("input",()=>conv("uah"));conv("eur");
+const U={"in-cm":[x=>x*2.54,"cm"],"cm-in":[x=>x/2.54,"in"],"lb-kg":[x=>x*.45359237,"kg"],"kg-lb":[x=>x/.45359237,"lb"],"mi-km":[x=>x*1.609344,"km"],"km-mi":[x=>x/1.609344,"mi"],"f-c":[x=>(x-32)*5/9,"°C"],"c-f":[x=>x*9/5+32,"°F"]};
+const uc=()=>{const v=num($("uVal").value),[f,u]=U[$("uKind").value];$("uOut").textContent=v==null?"–":(Math.round(f(v)*100)/100).toLocaleString("de-DE")+" "+u};
+$("uVal").addEventListener("input",uc);$("uKind").addEventListener("change",uc);uc();
+
+/* ---- ABITUR CALC ---- */
+const EX=["1st exam (LK)","2nd exam (LK)","3rd exam","4th exam","5th exam / presentation"];
+$("exams").innerHTML=EX.map((l,i)=>`<label>${l}<input id="ex${i}" inputmode="numeric" placeholder="0–15"></label>`).join("");
+EX.forEach((_,i)=>$("ex"+i).addEventListener("change",()=>{if(!db)return;S.settings.exams=EX.map((_,j)=>$("ex"+j).value.trim());put("settings","main",S.settings)}));
+const gradeOf=E=>Math.max(1,Math.floor((17/3-E/180)*10+1e-9)/10);
+function renderAbi(){
+  const ex=S.settings.exams||[];
+  EX.forEach((_,i)=>{const el=$("ex"+i);if(document.activeElement!==el)el.value=ex[i]||""});
+  const Q=S.grades.filter(g=>/^Q/.test(g.sem));
+  const w=g=>g.lk?2:1,P=Q.reduce((t,g)=>t+g.points*w(g),0),W=Q.reduce((t,g)=>t+w(g),0);
+  const EI=W?Math.round(P/W*40):null;
+  const pts=EX.map((_,i)=>num($("ex"+i).value)).filter(x=>x!=null);
+  const EII=pts.length===5?pts.reduce((t,x)=>t+Math.min(15,x)*4,0):null;
+  const E=EI!=null&&EII!=null?EI+EII:null;
+  $("abiCalc").innerHTML=stat(EI==null?"–":EI+" / 600","Block I"+(EI!=null&&EI<200?", below 200 minimum":""))+stat(EII==null?"–":EII+" / 300","Block II"+(EII!=null&&EII<100?", below 100 minimum":""))+stat(E==null?"–":gradeOf(E).toFixed(1).replace(".",","),E==null?"final grade":E+" points total");
+  if(EI==null){$("abiHint").textContent="Add Q1/Q2 grades above to see Block I.";return}
+  $("abiHint").textContent=[1.0,1.5,2.0,2.5].map(g=>{let need=Math.ceil((17/3-g-0.1)*180+1e-9);while(gradeOf(need)>g)need++;
+    const exPts=Math.max(0,need-EI),avg=exPts/20;return `${g.toFixed(1).replace(".",",")} needs about ${avg>15?"more than 15":avg.toFixed(1)} points per exam`}).join(" · ")+". Rules differ a bit by state; this uses the standard formula.";
+}
+
+/* ---- LIFE: money ---- */
+$("m_date").value=localDate();
+$("mForm").addEventListener("submit",e=>{e.preventDefault();const a=num($("m_amt").value);if(a==null||a<=0)return;
+  add("money",{type:$("m_type").value,amt:a,cat:$("m_cat").value,who:$("m_who").value,date:$("m_date").value||localDate(),note:$("m_note").value.trim()});
+  $("m_amt").value="";$("m_note").value=""});
+$("mList").addEventListener("click",e=>{const id=e.target.dataset.mdel;if(id)del("money",id)});
+$("split").addEventListener("change",()=>{if(!db)return;S.settings.split=num($("split").value);put("settings","main",S.settings)});
+function renderMoney(){
+  const M=S.money,mo=localDate().slice(0,7),sg=m=>m.type==="in"?m.amt:-m.amt;
+  const mine=M.filter(m=>m.who==="me").reduce((t,m)=>t+sg(m),0),pot=M.filter(m=>m.who==="lego").reduce((t,m)=>t+sg(m),0);
+  const spent=M.filter(m=>m.who==="me"&&m.type==="out"&&String(m.date).startsWith(mo));
+  $("mStats").innerHTML=stat(eur(mine),"my balance")+stat(eur(spent.reduce((t,m)=>t+m.amt,0)),"I spent this month")+stat(eur(pot),"LEGO pot balance");
+  const by={};spent.forEach(m=>by[m.cat]=(by[m.cat]||0)+m.amt);const e=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
+  $("mCats").innerHTML=e.length?e.map(([c,v])=>`<div class="row" style="justify-content:space-between"><span>${esc(c)}</span><span>${eur(v)}</span></div><div class="bar"><i style="width:${(v/mx*100).toFixed(0)}%"></i></div>`).join(""):`<p class="muted">Nothing spent this month yet.</p>`;
+  const sp=S.settings.split;if(document.activeElement!==$("split"))$("split").value=sp??"";
+  const lp=legoNums().totalProfit;
+  $("splitOut").innerHTML=sp!=null?`<div class="f">${stat(eur(lp*sp/100),"your share")}${stat(eur(lp*(100-sp)/100),"dad's share")}</div><p class="muted">Of ${eur(lp)} LEGO profit so far.</p>`:`<p class="muted">Set your share to split the LEGO profit.</p>`;
+  $("mList").innerHTML=M.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.createdAt-a.createdAt).slice(0,10).map(m=>`<li><span>${esc(m.date)} · ${esc(m.cat)}${m.note?" · "+esc(m.note):""}${m.who==="lego"?" · pot":""}</span><b class="${m.type==="in"?"pos":"neg"}">${m.type==="in"?"+":"−"}${eur(m.amt)}</b><button class="s" data-mdel="${esc(m.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No entries yet.</li>`;
+}
+
+/* ---- LIFE: habits + gym ---- */
+$("hForm").addEventListener("submit",e=>{e.preventDefault();const v=$("hIn").value.trim();if(!v)return;add("habits",{name:v,days:[]});$("hIn").value=""});
+function hStreak(d){const s=new Set(d);let n=0;const t=new Date();if(!s.has(localDate(t)))t.setDate(t.getDate()-1);while(s.has(localDate(t))){n++;t.setDate(t.getDate()-1)}return n}
+$("hList").addEventListener("click",e=>{const t=e.target,h=S.habits.find(x=>x.id===(t.dataset.h||t.dataset.hdel));if(!h)return;
+  if(t.dataset.hdel){if(!t.dataset.armed){t.dataset.armed=1;t.textContent="Sure?";return}del("habits",h.id);return}
+  const today=localDate(),d=(h.days||[]).filter(x=>x!==today);if(t.checked)d.push(today);
+  put("habits",h.id,Object.assign(strip(h),{days:d.filter(x=>daysBetween(x,today)<400)}))});
+function renderHabits(){const today=localDate();
+  $("hList").innerHTML=S.habits.slice().sort((a,b)=>a.createdAt-b.createdAt).map(h=>{const d=h.days||[];
+    const week=[6,5,4,3,2,1,0].map(i=>{const t=new Date();t.setDate(t.getDate()-i);return d.includes(localDate(t))?"■":"□"}).join("");
+    return `<li class="${d.includes(today)?"done":""}"><input type="checkbox" data-h="${esc(h.id)}" ${d.includes(today)?"checked":""} style="width:22px;min-height:22px" aria-label="Done today"><span>${esc(h.name)}<br><small class="muted">${week} · ${hStreak(d)} day streak</small></span><button class="s" data-hdel="${esc(h.id)}">×</button></li>`}).join("")||`<li class="muted">Add a habit to track it daily.</li>`}
+$("wForm").addEventListener("submit",e=>{e.preventDefault();const x=$("w_ex").value.trim();if(!x)return;
+  add("workouts",{ex:x,kg:num($("w_kg").value),sr:$("w_sr").value.trim(),day:localDate()});$("w_kg").value=""});
+$("wOut").addEventListener("click",e=>{const id=e.target.dataset.wdel;if(id)del("workouts",id)});
+function renderGym(){const W=S.workouts,ex=[...new Set(W.map(w=>w.ex))];
+  $("exList").innerHTML=ex.map(x=>`<option value="${esc(x)}">`).join("");
+  if(!W.length){$("wOut").innerHTML=`<p class="muted">Log a set to start tracking your lifts.</p>`;return}
+  $("wOut").innerHTML=`<div class="scroll"><table><thead><tr><th>Exercise</th><th class="n">Last</th><th class="n">Best</th><th class="n">Sessions</th></tr></thead><tbody>`+
+    ex.sort().map(x=>{const a=W.filter(w=>w.ex===x).sort((p,q)=>q.createdAt-p.createdAt),best=Math.max(0,...a.map(w=>w.kg||0));
+      return `<tr><td>${esc(x)}</td><td class="n">${a[0].kg!=null?a[0].kg+" kg":"–"} ${esc(a[0].sr||"")}</td><td class="n">${best?best+" kg":"–"}</td><td class="n">${a.length}</td></tr>`}).join("")+`</tbody></table></div>`+
+    `<ul class="list" style="margin-top:10px">`+W.slice().sort((p,q)=>q.createdAt-p.createdAt).slice(0,5).map(w=>`<li><span>${esc(w.day)} · ${esc(w.ex)} ${w.kg!=null?w.kg+" kg":""} ${esc(w.sr||"")}</span><button class="s" data-wdel="${esc(w.id)}" aria-label="Delete">×</button></li>`).join("")+`</ul>`}
+
+/* ---- GUITAR: tones ---- */
+const STR=[["E2",82.41],["A2",110],["D3",146.83],["G3",196],["B3",246.94],["E4",329.63]];
+$("tones").innerHTML=STR.map(([n],i)=>`<button data-tone="${i}">${n}</button>`).join("");
+$("tones").addEventListener("click",e=>{const i=e.target.dataset.tone;if(i==null)return;try{actx=actx||new AudioContext();actx.resume();
+  const t=actx.currentTime,g=actx.createGain();g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+2.5);g.connect(actx.destination);
+  [1,2,3].forEach((h,k)=>{const o=actx.createOscillator(),og=actx.createGain();o.type=k?"sine":"triangle";o.frequency.value=STR[i][1]*h;og.gain.value=[1,.35,.15][k];o.connect(og).connect(g);o.start(t);o.stop(t+2.6)})}catch(err){notice("Sound isn't available here.")}});
+
+/* ---- TOOLS dashboard ---- */
+const TOOLS=[
+ {n:"LEGO buy-scanner",k:"In this hub",d:"The phone version of your scanner: photo to ID, price estimate and max buy price.",go:"#lego"},
+ {n:"Minifig scanner (BrickLink Minifig Lookup)",k:"Chrome extension v1.2.0",d:"Your scanner. Type a minifig number or paste a photo (Brickognize match) to see BrickLink's 6-month sales and current listings. Runs in Chrome on your PC; on your phone use the buy-scanner above.",w:"Desktop / bricklink-minifig-lookup. Files also in Tim's Workbench."},
+ {n:"Vinted Repost Assistant",k:"Chrome extension v0.7.0",d:"Reposts your own Vinted listings, with you pressing publish. Use it on items the hub flags as stale.",w:"Desktop / vinted-repost-assistant"},
+ {n:"Kleinanzeigen LEGO Monitor",k:"Python script",d:"Watches Kleinanzeigen for new LEGO listings.",w:"lego_monitor.py"},
+ {n:"LEGO Crosslister",k:"Flask app, on hold",d:"One form posts to eBay and pre-fills Vinted. Paused after Vinted flagged the account.",w:"Runs locally"},
+ {n:"Tim's Workbench",k:"Web page",d:"The older hub with install steps and files for each extension.",u:"https://claude.ai/artifact/5cxfEMn2ZwDVTjqN8wCtMq"},
+ {n:"Chess trainer",k:"Web page",d:"Play chess with a coach.",u:"https://claude.ai/artifact/3sDAB7BASqz1ghvciELkbh"}];
+$("toolDash").innerHTML=TOOLS.map(t=>`<div class="card" style="background:var(--bg)"><div class="row" style="justify-content:space-between"><b>${esc(t.n)}</b><span class="pill">${esc(t.k)}</span></div><p style="margin:6px 0">${esc(t.d)}</p>${t.w?`<p class="muted" style="margin:0">Lives in: ${esc(t.w)}</p>`:""}${t.u?`<a href="${t.u}" target="_blank" rel="noopener">Open</a>`:""}${t.go?`<a href="${t.go}">Open</a>`:""}</div>`).join("");
+
+/* ---- render all ---- */
+function renderAll(){renderHome();renderLego();renderSchool();renderAbi();renderGuitar();renderMoney();renderHabits();renderGym()}
+renderAll();
+
+/* ---- local store (same API shape as before) ---- */
+const KEY="hub-data-v1";
+let DATA={};try{DATA=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){DATA={}}
+const subs={};
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){notice("Couldn't save on this device: storage is full or blocked.")}}
+function emit(c){(subs[c]||[]).forEach(f=>f())}
+const snapOf=(c,id)=>({id,exists:!!(DATA[c]&&DATA[c][id]),data:()=>Object.assign({},DATA[c]&&DATA[c][id])});
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+db={
+  collection:c=>({
+    add:async d=>{(DATA[c]=DATA[c]||{})[newId()]=d;persist();emit(c)},
+    onSnapshot:f=>{const run=()=>f({docs:Object.keys(DATA[c]||{}).map(id=>snapOf(c,id))});(subs[c]=subs[c]||[]).push(run);run()}}),
+  doc:p=>{const [c,id]=p.split("/");return{
+    set:async d=>{(DATA[c]=DATA[c]||{})[id]=JSON.parse(JSON.stringify(d));persist();emit(c)},
+    delete:async()=>{if(DATA[c]){delete DATA[c][id];persist();emit(c)}},
+    onSnapshot:f=>{const run=()=>f(snapOf(c,id));(subs[c]=subs[c]||[]).push(run);run()}}}
+};
+$("sync").textContent="";
+["todos","lego","grades","practice","study","money","habits","workouts"].forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll()}));
+db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};renderAll()});
+
+/* ---- backup ---- */
+$("bkExport").addEventListener("click",()=>{
+  const blob=new Blob([JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA})],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tims-hub-backup-"+localDate()+".json";document.body.appendChild(a);a.click();a.remove();
+  $("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."});
+$("bkImport").addEventListener("change",async()=>{
+  const f=$("bkImport").files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
+    Object.keys(d).forEach(c=>{if(typeof d[c]!=="object"||!d[c])return;DATA[c]=DATA[c]||{};Object.keys(d[c]).forEach(id=>{DATA[c][id]=d[c][id];n++})});
+    persist();Object.keys(subs).forEach(emit);$("bkMsg").textContent="Imported "+n+" items. Existing items were kept."}
+  catch(e){$("bkMsg").textContent="That file isn't a hub backup."}
+  $("bkImport").value=""});
+$("apiKey").value=apiKey();
+$("apiKey").addEventListener("change",()=>ls.set("apikey",$("apiKey").value.trim()));
+
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
