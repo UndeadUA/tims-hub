@@ -19,6 +19,7 @@
 --line:light-dark(#dddddd,#333333);--red:light-dark(#d01012,#ff4a4c);--yel:#ffd500;--yink:#111111;--ok:light-dark(#127a3a,#5fd38a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
 h2{font-size:34px}h3{font-size:20px;margin-bottom:10px}
@@ -71,6 +72,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration-color:var(--red)}
 .links small{display:block;font-weight:400;color:var(--soft)}
 .btnlink{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;background:var(--red);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#toast[hidden]{display:none}
+#toast button{background:transparent;color:var(--yel);border-color:transparent}
+@media(min-width:900px){#toast{bottom:24px}}
 .pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--yel);color:#111;white-space:nowrap}
 .subnav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
@@ -109,6 +114,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
 <nav id="nav">
 <a href="#home">Home</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
 </nav>
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button class="s" id="toastUndo">Undo</button></div>
 <div id="notice" class="wrap" hidden><div class="note" id="noticeText"></div></div>
 
 <main>
@@ -120,6 +126,25 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     <div class="stats" id="homeStats"></div>
   </div></div>
   <section class="wrap grid">
+    <div class="card" id="iosHint" hidden style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><b>Put the hub on your home screen</b><button class="s" id="iosHintX" aria-label="Hide">×</button></div><p class="muted" style="margin:4px 0 0">In Safari tap the Share button, then "Add to Home Screen". It then opens full screen like an app and works offline.</p></div>
+    <div class="card">
+      <h3>Quick add</h3>
+      <form id="qaForm">
+        <div class="f">
+          <label>What<select id="qaKind"><option value="spent">I spent (€)</option><option value="got">I got (€)</option><option value="lego">Bought LEGO (€)</option><option value="guitar">Played guitar (min)</option><option value="study">Studied (min)</option></select></label>
+          <label><span id="qaNumL">Amount (€)</span><input id="qaNum" inputmode="decimal" required></label>
+        </div>
+        <div class="f" style="margin-top:10px">
+          <label id="qaCatL">Category<select id="qaCat"></select></label>
+          <label><span id="qaTxtL">Note</span><input id="qaTxt" autocomplete="off"></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button class="p">Add</button><span class="muted" id="qaMsg"></span></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Last 7 days</h3>
+      <div id="week"></div>
+    </div>
     <div class="card">
       <h3>To-do and notes</h3>
       <form id="todoForm" class="row"><input id="todoIn" placeholder="Add something…" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
@@ -160,6 +185,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
             <label>Condition<select id="l_cond"><option value="">–</option><option>New / sealed</option><option>Used, complete</option><option>Used, incomplete</option></select></label>
           </div>
           <label style="margin-top:10px">Notes<input id="l_note" autocomplete="off"></label>
+          <p class="muted" id="priceLinks" style="margin:8px 0 0"></p>
           <div class="row" style="margin-top:10px"><button class="p" id="legoSave">Add item</button><button type="button" id="legoFeeCalc" title="Fill fees from the platform's fee rule plus your usual shipping">Calc fees</button><button type="button" id="legoCancel" hidden>Cancel</button><button type="button" id="legoDel" hidden class="neg">Delete</button></div>
         </form>
       </div>
@@ -657,7 +683,10 @@ function goSub(v,g,name){location.hash=v;showSub(g,name)}
 /* ---- data helpers ---- */
 function add(col,data){if(!db){return Promise.resolve()}return db.collection(col).add(Object.assign({createdAt:Date.now()},data)).catch(e=>notice("Could not save: "+(e.message||e)))}
 function put(col,id,data){if(!db)return Promise.resolve();return db.doc(col+"/"+id).set(data).catch(e=>notice("Could not save: "+(e.message||e)))}
-function del(col,id){if(!db)return Promise.resolve();return db.doc(col+"/"+id).delete().catch(e=>notice("Could not delete: "+(e.message||e)))}
+let undoBuf=[],undoT=0;
+function toast(msg,undo){const t=$("toast");$("toastMsg").textContent=msg;$("toastUndo").hidden=!undo;t.hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{t.hidden=true;undoBuf=[]},6000)}
+function del(col,id){if(!db)return Promise.resolve();const old=(S[col]||[]).find(x=>x.id===id);
+  return db.doc(col+"/"+id).delete().then(()=>{if(!old)return;undoBuf.push([col,id,strip(old)]);toast(undoBuf.length>1?`Deleted ${undoBuf.length} items.`:"Deleted.",true)}).catch(e=>notice("Could not delete: "+(e.message||e)))}
 const strip=o=>{const c=Object.assign({},o);delete c.id;return c};
 function download(text,name,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
@@ -713,6 +742,7 @@ function fillForm(p){editId=p?p.id:null;
   $("l_ref").value=p?.ref||"";$("l_name").value=p?.name||"";$("l_status").value=p?.status||"In stock";$("l_plat").value=p?.platform||"";
   ["buy","ask","sold","fees"].forEach(k=>$("l_"+k).value=p&&typeof p[k]==="number"?String(p[k]).replace(".",","):"");
   $("l_listed").value=p?.listed||"";$("l_date").value=p?.date||"";$("l_src").value=p?.src||"";$("l_cond").value=p?.cond||"";$("l_note").value=p?.note||"";
+  setTimeout(upLinks,0);
   $("legoFormTitle").textContent=p?"Edit item":"Add item";$("legoSave").textContent=p?"Save":"Add item";
   $("legoCancel").hidden=$("legoDel").hidden=!p;$("legoDel").textContent="Delete";$("legoDel").dataset.armed=""}
 $("legoForm").addEventListener("submit",e=>{e.preventDefault();
@@ -1233,8 +1263,46 @@ $("themeSel").value=ls.get("theme","");applyTheme();
 $("themeSel").addEventListener("change",()=>{ls.set("theme",$("themeSel").value);applyTheme()});
 $("nameIn").value=ls.get("name","");$("nameIn").addEventListener("change",()=>{ls.set("name",$("nameIn").value.trim());renderHome()});
 
+/* ---- undo ---- */
+$("toastUndo").addEventListener("click",()=>{const b=undoBuf;undoBuf=[];b.forEach(([c,id,d])=>put(c,id,d));$("toast").hidden=true});
+
+/* ---- price check links ---- */
+function priceLinks(name,ref){const q=encodeURIComponent(((ref||"")+" "+(name||"")).trim()||"lego"),qn=encodeURIComponent(("LEGO "+(ref||name||"")).trim());
+  return `Check prices: ${ref?`<a href="https://www.bricklink.com/v2/search.page?q=${encodeURIComponent(ref)}" target="_blank" rel="noopener">BrickLink</a> · `:""}<a href="https://www.ebay.de/sch/i.html?_nkw=${qn}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold</a> · <a href="https://www.vinted.de/catalog?search_text=${qn}" target="_blank" rel="noopener">Vinted</a> · <a href="https://www.kleinanzeigen.de/s-${encodeURIComponent((ref||name||"lego").toLowerCase())}/k0" target="_blank" rel="noopener">Kleinanzeigen</a>`}
+const upLinks=()=>{const n=$("l_name").value.trim(),r=$("l_ref").value.trim();$("priceLinks").innerHTML=n||r?priceLinks(n,r):""};
+$("l_name").addEventListener("input",upLinks);$("l_ref").addEventListener("input",upLinks);
+
+/* ---- quick add ---- */
+const QA={spent:["Amount (€)","Note",true],got:["Amount (€)","Note",true],lego:["Paid (€)","What did you buy?",false],guitar:["Minutes","What did you play?",false],study:["Minutes","Subject",false]};
+function qaSet(){const k=$("qaKind").value,[nl,tl,cat]=QA[k];$("qaNumL").textContent=nl;$("qaTxtL").textContent=tl;$("qaCatL").hidden=!cat;
+  const opts=[...$("m_cat").options].map(o=>o.value).filter(c=>k==="got"?/sale|Pocket|Other/.test(c):!/sale|Pocket/.test(c));
+  $("qaCat").innerHTML=opts.map(c=>`<option>${esc(c)}</option>`).join("");$("qaCat").value=ls.get("qacat-"+k,k==="spent"?"Food":opts[0]);
+  $("qaTxt").setAttribute("list",k==="study"?"subList":"");ls.set("qaKind",k)}
+$("qaKind").value=ls.get("qaKind","spent");qaSet();$("qaKind").addEventListener("change",qaSet);
+$("qaForm").addEventListener("submit",e=>{e.preventDefault();const k=$("qaKind").value,v=num($("qaNum").value),t=$("qaTxt").value.trim();if(v==null||v<=0)return;
+  const today=localDate();let msg="";
+  if(k==="spent"||k==="got"){const c=$("qaCat").value;ls.set("qacat-"+k,c);add("money",{type:k==="got"?"in":"out",amt:v,cat:c,who:/LEGO/.test(c)?"lego":"me",date:today,note:t});msg=`${k==="got"?"+":"−"}${eur(v)} saved.`}
+  if(k==="lego"){if(!t){$("qaMsg").textContent="Say what you bought.";return}add("lego",{name:t,status:"In stock",buy:v,platform:"",date:"",listed:"",bought:today});msg="Added to LEGO stock."}
+  if(k==="guitar"){add("practice",{minutes:Math.round(v),what:t,day:today});msg="Practice logged."}
+  if(k==="study"){add("study",{subject:t||"General",minutes:Math.round(v)});msg="Study time logged."}
+  $("qaNum").value="";$("qaTxt").value="";$("qaMsg").textContent=msg;setTimeout(()=>$("qaMsg").textContent="",3000)});
+
+/* ---- week summary ---- */
+function renderWeek(){const today=localDate(),wk=Date.now()-7*864e5,in7=d=>d&&daysBetween(d,today)<7&&daysBetween(d,today)>=0;
+  const sold=S.lego.filter(p=>p.status==="Sold"&&in7(p.date)),spent=S.money.filter(m=>m.who==="me"&&m.type==="out"&&in7(m.date)).reduce((t,m)=>t+m.amt,0);
+  const study=S.study.filter(x=>x.createdAt>wk).reduce((t,x)=>t+x.minutes,0),gtr=S.practice.filter(p=>in7(p.day)).reduce((t,p)=>t+p.minutes,0);
+  const gym=new Set(S.workouts.filter(w=>in7(w.day)).map(w=>w.day)).size,drv=S.drive.filter(d=>in7(d.date)&&d.kind!=="Theory").length;
+  const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min";
+  const rows=[["LEGO sold",sold.length?`${sold.length} · ${eur(sold.reduce((t,p)=>t+p.sold,0))}`:"0"],["Studied",hm(study)],["Guitar",hm(gtr)],["Gym days",String(gym)],["I spent",eur(spent)]];
+  if(S.drive.length)rows.push(["Driving lessons",String(drv)]);
+  $("week").innerHTML=rows.map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}
+
+/* ---- iOS install hint ---- */
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!ls.get("iosHintX",""))$("iosHint").hidden=false;
+$("iosHintX").addEventListener("click",()=>{ls.set("iosHintX","1");$("iosHint").hidden=true});
+
 /* ---- render all ---- */
-const R={home:renderHome,lego:renderLego,school:()=>{renderSchool();renderAbi();renderExams();renderCards()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:renderLego,school:()=>{renderSchool();renderAbi();renderExams();renderCards()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
