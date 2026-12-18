@@ -163,7 +163,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     <h2>LEGO</h2>
     <div class="stats" id="legoStats" style="margin-top:16px"></div>
     <div class="subnav" data-group="lego">
-      <button data-sub="stock">Stock</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="tax">Tax limits</button>
+      <button data-sub="stock">Stock</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="tax">Tax limits</button>
     </div>
 
     <div class="sub" data-group="lego" data-sub="stock">
@@ -278,6 +278,20 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
       </div>
     </div>
 
+    <div class="sub" data-group="lego" data-sub="hunt" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Hunt list</h3>
+        <p class="muted">Figs and sets you want to buy cheap to resell. Set the most you'd pay, then tap the search links when you have a minute. The max price comes from what it sells for, minus shipping and your profit target.</p>
+        <form id="huForm" class="f">
+          <label>Item<input id="hu_name" required autocomplete="off" placeholder="Lloyd Possessed"></label>
+          <label>BrickLink no.<input id="hu_ref" autocomplete="off" placeholder="njo0154"></label>
+          <label>Sells for (€)<input id="hu_sell" inputmode="decimal"></label>
+          <label>&nbsp;<button class="p">Add</button></label>
+        </form>
+        <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Item</th><th class="n">Sells for</th><th class="n">Max buy</th><th>Search</th><th></th></tr></thead><tbody id="huRows"></tbody></table></div>
+        <p class="muted" id="huNote"></p>
+      </div>
+    </div>
     <div class="sub" data-group="lego" data-sub="tax" hidden>
       <div class="grid" style="margin-top:10px">
         <div class="card">
@@ -640,6 +654,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <label style="margin-top:10px">Claude API key<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
           <p class="muted">Used by the buy-scanner, listing writer and flashcard maker. Stored only on this device. Each call costs a cent or a few on your Anthropic account.</p>
           <div id="storeInfo" class="muted"></div>
+          <div id="usageInfo" class="muted" style="margin-top:6px"></div>
         </div>
       </div>
     </div>
@@ -660,7 +675,7 @@ const parseDay=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Dat
 const daysBetween=(a,b)=>Math.round((parseDay(b)-parseDay(a))/864e5);
 const ls={get(k,d){try{const v=localStorage.getItem("hub-"+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("hub-"+k,v)}catch(e){}}};
 
-const COLL=["todos","lego","grades","practice","study","money","habits","workouts","exams","cards","drive","theory","songs","game"];
+const COLL=["hunt","todos","lego","grades","practice","study","money","habits","workouts","exams","cards","drive","theory","songs","game"];
 const S={settings:{}};COLL.forEach(c=>S[c]=[]);
 let db=null;
 function notice(m){$("notice").hidden=!m;$("noticeText").textContent=m||""}
@@ -895,6 +910,7 @@ async function askClaude(prompt,blob,opt={}){
       body:JSON.stringify(Object.assign({model:"claude-opus-5-5",max_tokens:opt.max||16000,output_config:{effort:"low"},fallbacks:"default",messages},search?{tools:[{type:"web_search_20260318",name:"web_search",max_uses:4}]}:{}))});
     const j=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(res.status===401?"The API key was rejected. Check it in the Tools tab.":res.status===429?"Too many scans right now. Try again in a minute.":(j.error&&j.error.message)||("Error "+res.status));
+    if(j.usage){const u=JSON.parse(ls.get("usage","{}")||"{}"),m=localDate().slice(0,7);u[m]=u[m]||{calls:0,inp:0,out:0,search:0};u[m].calls++;u[m].inp+=(j.usage.input_tokens||0)+(j.usage.cache_read_input_tokens||0)+(j.usage.cache_creation_input_tokens||0);u[m].out+=j.usage.output_tokens||0;u[m].search+=(j.usage.server_tool_use&&j.usage.server_tool_use.web_search_requests)||0;ls.set("usage",JSON.stringify(u));showUsage()}
     if(j.stop_reason==="refusal")throw new Error("Claude declined this one. Try another photo.");
     if(j.stop_reason==="pause_turn"){messages.push({role:"assistant",content:j.content});continue}
     const txt=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
@@ -928,7 +944,8 @@ function showScan(r){
   $("scanOut").innerHTML=`<div class="result"><b>${esc(r.name||"Not identified")}</b> · ${id} <span class="pill">${esc(r.confidence||"?")} confidence</span>
   <div class="f" style="margin-top:10px">${stat(eur(used),"used, recent avg")}${stat(eur(r.new_avg_eur),"new, recent avg")}${stat(eur(maxBuy),"max to pay")}</div>
   <p class="muted">${esc(r.price_note||"")} Estimate only: check the BrickLink price guide before you pay much.</p>${src?`<p class="muted">Sources: ${src}</p>`:""}
-  <button class="s" id="scanAdd">Add to stock</button></div>`;
+  <p class="muted">${priceLinks(r.name,r.bricklink_id)}</p><div class="row"><button class="s" id="scanAdd">Add to stock</button><button class="s" id="scanHunt">Add to hunt list</button></div></div>`;
+  $("scanHunt").addEventListener("click",()=>{add("hunt",{name:r.name||"Unknown",ref:r.bricklink_id||"",sell:used});$("scanHunt").textContent="On the hunt list";$("scanHunt").disabled=true});
   $("scanAdd").addEventListener("click",()=>{fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.bricklink_id||"";if(used!=null)$("l_ask").value=String(used).replace(".",",");$("legoForm").scrollIntoView({block:"center"});$("l_buy").focus()});
 }
 
@@ -1301,8 +1318,25 @@ function renderWeek(){const today=localDate(),wk=Date.now()-7*864e5,in7=d=>d&&da
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!ls.get("iosHintX",""))$("iosHint").hidden=false;
 $("iosHintX").addEventListener("click",()=>{ls.set("iosHintX","1");$("iosHint").hidden=true});
 
+/* ---- LEGO: hunt list ---- */
+$("huForm").addEventListener("submit",e=>{e.preventDefault();const n=$("hu_name").value.trim();if(!n)return;
+  add("hunt",{name:n,ref:$("hu_ref").value.trim(),sell:num($("hu_sell").value)});["hu_name","hu_ref","hu_sell"].forEach(i=>$(i).value="")});
+$("huRows").addEventListener("click",e=>{const id=e.target.dataset.hudel;if(id)del("hunt",id)});
+$("huRows").addEventListener("change",e=>{const id=e.target.dataset.husell;if(!id)return;const h=S.hunt.find(x=>x.id===id);if(h)put("hunt",id,Object.assign(strip(h),{sell:num(e.target.value)}))});
+function renderHunt(){const ship=num($("tShip").value)||0,m=(num($("tMargin").value)||0)/100;
+  $("huNote").textContent=`Max buy = (sells for − ${eur(ship)} shipping) ÷ ${(1+m).toFixed(2).replace(".",",")} for your ${Math.round(m*100)}% profit target. Change both on the Buy-scanner tab.`;
+  $("huRows").innerHTML=S.hunt.slice().sort((a,b)=>a.createdAt-b.createdAt).map(h=>{const mb=h.sell!=null?Math.max(0,(h.sell-ship)/(1+m)):null,q=encodeURIComponent((h.ref||h.name).toLowerCase());
+    return `<tr><td><b>${esc(h.name)}</b>${h.ref?`<br><small class="muted">${esc(h.ref)}</small>`:""}</td><td class="n"><input class="inl" style="width:70px" data-husell="${esc(h.id)}" inputmode="decimal" value="${h.sell??""}" placeholder="€"></td><td class="n"><b>${eur(mb)}</b></td><td style="white-space:nowrap"><a href="https://www.kleinanzeigen.de/s-${q}/k0" target="_blank" rel="noopener">KA</a> · <a href="https://www.vinted.de/catalog?search_text=${encodeURIComponent("lego "+(h.ref||h.name))}&order=price_low_to_high" target="_blank" rel="noopener">Vinted</a> · <a href="https://www.ebay.de/sch/i.html?_nkw=${encodeURIComponent("lego "+(h.ref||h.name))}&_sop=15" target="_blank" rel="noopener">eBay</a></td><td class="n"><button class="s" data-hudel="${esc(h.id)}">×</button></td></tr>`}).join("")||`<tr><td colspan="5" class="muted">Nothing on the list yet.</td></tr>`}
+
+/* ---- API usage ---- */
+function showUsage(){const u=JSON.parse(ls.get("usage","{}")||"{}"),m=localDate().slice(0,7),x=u[m];
+  if(!x){$("usageInfo").textContent="No Claude calls from this device this month.";return}
+  const usd=x.inp/1e6*4+x.out/1e6*20+x.search*0.01;
+  $("usageInfo").textContent=`This month: ${x.calls} Claude calls, ${x.search} web searches, about $${usd.toFixed(2)} (Claude Opus 5.5 at $4 / $20 per million tokens, searches $10 per 1,000). Rough estimate: check your Anthropic Console for the real bill.`}
+showUsage();
+
 /* ---- render all ---- */
-const R={home:()=>{renderHome();renderWeek()},lego:renderLego,school:()=>{renderSchool();renderAbi();renderExams();renderCards()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt()},school:()=>{renderSchool();renderAbi();renderExams();renderCards()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
