@@ -1537,8 +1537,9 @@ takeSnap();renderSnaps();showBk();
 $("bkImport").addEventListener("change",async()=>{
   const f=$("bkImport").files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
-    Object.keys(d).forEach(c=>{if(typeof d[c]!=="object"||!d[c])return;DATA[c]=DATA[c]||{};Object.keys(d[c]).forEach(id=>{DATA[c][id]=d[c][id];n++})});
-    persist();Object.keys(subs).forEach(emit);showBk();$("bkMsg").textContent="Imported "+n+" items. Existing items were kept."}
+    Object.keys(d).forEach(c=>{if(typeof d[c]!=="object"||!d[c])return;DATA[c]=DATA[c]||{};Object.keys(d[c]).forEach(id=>{const old=DATA[c][id],inc=d[c][id];
+      if(old&&typeof old==="object"&&typeof inc==="object"){if(inc.source==="ledger")DATA[c][id]=Object.assign({},inc,old);else DATA[c][id]=Object.assign({},old,inc);n+=0}else{DATA[c][id]=inc;n++}})});
+    persist();Object.keys(subs).forEach(emit);showBk();$("bkMsg").textContent=n?`Added ${n} new items. Items you already had were kept, with your buy prices and notes.`:"Nothing new in that file. Your items were kept as they are."}
   catch(e){$("bkMsg").textContent="That file isn't a hub backup."}
   $("bkImport").value=""});
 $("apiKey").value=apiKey();
