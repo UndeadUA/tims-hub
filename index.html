@@ -74,6 +74,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .btnlink{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;background:var(--red);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 #toast[hidden]{display:none}
+#srch{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);padding-top:env(safe-area-inset-top,0);overflow:auto}
+#srchOut li{cursor:pointer}
+.fret svg text{font-size:10px;font-family:Inter,sans-serif}
 #toast button{background:transparent;color:var(--yel);border-color:transparent}
 @media(min-width:900px){#toast{bottom:24px}}
 .pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--yel);color:#111;white-space:nowrap}
@@ -110,10 +113,11 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Tim's Hub</h1><span id="sync" class="muted" style="color:#fff">Connecting…</span></div></header>
+<header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Tim's Hub</h1><button id="srchBtn" aria-label="Search" style="background:transparent;border-color:rgba(255,255,255,.5);color:#fff">Search</button><span id="sync" class="muted" style="color:#fff">Connecting…</span></div></header>
 <nav id="nav">
 <a href="#home">Home</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
 </nav>
+<div id="srch" hidden role="dialog" aria-label="Search"><div class="wrap"><div class="card" style="margin-top:12px"><div class="row"><input id="srchIn" type="search" placeholder="Search LEGO, cards, songs, to-dos, exams…" style="flex:1" autocomplete="off"><button id="srchX">Close</button></div><ul class="list" id="srchOut" style="margin-top:10px"></ul></div></div></div>
 <div id="toast" role="status" hidden><span id="toastMsg"></span><button class="s" id="toastUndo">Undo</button></div>
 <div id="notice" class="wrap" hidden><div class="note" id="noticeText"></div></div>
 
@@ -163,7 +167,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     <h2>LEGO</h2>
     <div class="stats" id="legoStats" style="margin-top:16px"></div>
     <div class="subnav" data-group="lego">
-      <button data-sub="stock">Stock</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="tax">Tax limits</button>
+      <button data-sub="stock">Stock</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="lot">Lot splitter</button><button data-sub="tax">Tax limits</button>
     </div>
 
     <div class="sub" data-group="lego" data-sub="stock">
@@ -292,6 +296,17 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
         <p class="muted" id="huNote"></p>
       </div>
     </div>
+    <div class="sub" data-group="lego" data-sub="lot" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Lot splitter</h3>
+        <p class="muted">Bought a bag of figs for one price? Enter what each one sells for. The lot price is split by value, so a €40 fig carries more of the cost than a €5 one. Then add them all to stock with their share as the buy price.</p>
+        <div class="f"><label>Lot price (€)<input id="lotPrice" inputmode="decimal"></label><label>Bought from<input id="lotSrc" autocomplete="off" placeholder="Kleinanzeigen"></label></div>
+        <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Item</th><th>BrickLink no.</th><th class="n">Sells for</th><th class="n">Cost share</th><th></th></tr></thead><tbody id="lotRows"></tbody></table></div>
+        <div class="row" style="margin-top:8px"><button class="s" id="lotAddRow">+ Row</button><button class="s" id="lotClear">Clear</button></div>
+        <div id="lotOut" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px"><button class="p" id="lotSave">Add all to stock</button></div>
+      </div>
+    </div>
     <div class="sub" data-group="lego" data-sub="tax" hidden>
       <div class="grid" style="margin-top:10px">
         <div class="card">
@@ -330,6 +345,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <div class="f" style="margin-top:10px">
             <label>Subject<input id="tSub" placeholder="Physik" autocomplete="off" list="subList"></label>
             <label>Minutes<input id="tMin" inputmode="numeric" value="25"></label>
+            <label>Then break<select id="tBrk"><option value="0">No break</option><option value="5">5 min break</option><option value="10">10 min break</option></select></label>
           </div>
           <div class="row" style="margin-top:10px"><button class="p" id="tGo">Start</button><button id="tStop">Stop</button></div>
           <div id="studyLog" style="margin-top:12px"></div>
@@ -524,7 +540,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
   <section class="wrap">
     <h2>Guitar</h2>
     <div class="subnav" data-group="guitar">
-      <button data-sub="play">Practice</button><button data-sub="songs">Songs</button><button data-sub="chords">Chords</button>
+      <button data-sub="play">Practice</button><button data-sub="songs">Songs</button><button data-sub="chords">Chords</button><button data-sub="scales">Scales</button>
     </div>
     <div class="sub" data-group="guitar" data-sub="play">
       <div class="grid" style="margin-top:10px">
@@ -572,6 +588,15 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <label>&nbsp;<button class="p">Add song</button></label>
         </form>
         <div class="cols" id="songCols" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="sub" data-group="guitar" data-sub="scales" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Scales on the fretboard</h3>
+        <div class="f"><label>Key<select id="scKey"></select></label><label>Scale<select id="scType"></select></label><label>Show<select id="scShow"><option value="deg">Degrees</option><option value="note">Note names</option></select></label></div>
+        <div class="scroll" style="margin-top:10px"><div id="fret"></div></div>
+        <p class="muted" id="scInfo"></p>
+        <div class="row"><button id="scPlay">Play scale</button></div>
       </div>
     </div>
     <div class="sub" data-group="guitar" data-sub="chords" hidden>
@@ -985,11 +1010,17 @@ $("gOut").addEventListener("click",e=>{const id=e.target.dataset.gdel;if(id)del(
 let tEnd=0,tInt=0,tLen=0;
 let actx=null;
 function beep(f=880,dur=.08,when=0){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.3;o.connect(g).connect(actx.destination);const t=actx.currentTime+when;o.start(t);g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.stop(t+dur)}catch(e){}}
+let tBreak=false;
 function tick(){const left=Math.max(0,tEnd-Date.now());$("tmr").textContent=pad(Math.floor(left/6e4))+":"+pad(Math.floor(left/1e3)%60);
-  if(!left){clearInterval(tInt);tInt=0;$("tGo").textContent="Start";beep(660,.3);beep(880,.3,.35);add("study",{subject:$("tSub").value.trim()||"General",minutes:tLen});ls.set("sub",$("tSub").value)}}
+  if(left)return;clearInterval(tInt);tInt=0;
+  if(tBreak){tBreak=false;$("tGo").textContent="Start";$("tmr").style.color="";beep(880,.2);beep(1100,.2,.25);document.title="Tim's Hub";return}
+  beep(660,.3);beep(880,.3,.35);add("study",{subject:$("tSub").value.trim()||"General",minutes:tLen});ls.set("sub",$("tSub").value);
+  const br=+$("tBrk").value;if(br){tBreak=true;tEnd=Date.now()+br*6e4;$("tmr").style.color="var(--ok)";$("tGo").textContent="Break";tInt=setInterval(tick,250);document.title="Break · Tim's Hub"}else $("tGo").textContent="Start"}
+$("tBrk").value=ls.get("brk","0");$("tBrk").addEventListener("change",()=>ls.set("brk",$("tBrk").value));
 $("tSub").value=ls.get("sub","");
 $("tGo").addEventListener("click",()=>{if(tInt)return;tLen=Math.max(1,Math.round(num($("tMin").value)||25));tEnd=Date.now()+tLen*6e4;beep(880,.05);tInt=setInterval(tick,250);$("tGo").textContent="Running";tick()});
-$("tStop").addEventListener("click",()=>{if(!tInt)return;clearInterval(tInt);tInt=0;$("tGo").textContent="Start";
+$("tStop").addEventListener("click",()=>{if(!tInt)return;clearInterval(tInt);tInt=0;$("tGo").textContent="Start";$("tmr").style.color="";document.title="Tim's Hub";
+  if(tBreak){tBreak=false;$("tmr").textContent=pad(tLen)+":00";return}
   const m=Math.round(tLen-(tEnd-Date.now())/6e4);if(m>=5)add("study",{subject:$("tSub").value.trim()||"General",minutes:m});$("tmr").textContent=pad(tLen)+":00"});
 
 /* ---- SCHOOL: exams ---- */
@@ -1378,6 +1409,67 @@ function renderSnaps(){const k=snapKeys();$("snapList").innerHTML=k.map(x=>{let 
   return `<li><span>${esc(x.slice(9))} · ${n} items</span><button class="s" data-snap="${esc(x)}">Restore</button></li>`}).join("")||`<li class="muted">No snapshot yet. One is saved each day you open the hub with data in it.</li>`}
 $("snapList").addEventListener("click",e=>{const k=e.target.dataset.snap;if(!k)return;if(!e.target.dataset.armed){e.target.dataset.armed=1;e.target.textContent="Replace all data?";return}
   try{const d=JSON.parse(localStorage.getItem(k));localStorage.setItem("hub-snap-before-restore",JSON.stringify(DATA));Object.keys(DATA).forEach(c=>delete DATA[c]);Object.assign(DATA,d);persist();COLL.concat("settings").forEach(emit);$("bkMsg").textContent="Restored the snapshot from "+k.slice(9)+".";renderSnaps()}catch(err){$("bkMsg").textContent="That snapshot couldn't be read."}});
+
+/* ---- LEGO: lot splitter ---- */
+let LOT=JSON.parse(ls.get("lot","")||"null")||[{n:"",r:"",v:""},{n:"",r:"",v:""},{n:"",r:"",v:""}];
+$("lotPrice").value=ls.get("lotPrice","");$("lotSrc").value=ls.get("lotSrc","");
+function lotSave(){ls.set("lot",JSON.stringify(LOT));ls.set("lotPrice",$("lotPrice").value);ls.set("lotSrc",$("lotSrc").value)}
+function lotDraw(){$("lotRows").innerHTML=LOT.map((x,i)=>`<tr><td><input data-lot="${i}" data-k="n" value="${esc(x.n)}" placeholder="Name" style="min-height:36px;padding:4px 8px"></td><td><input data-lot="${i}" data-k="r" value="${esc(x.r)}" placeholder="sw0001" style="min-height:36px;padding:4px 8px;width:100px"></td><td class="n"><input class="inl" data-lot="${i}" data-k="v" value="${esc(x.v)}" inputmode="decimal" placeholder="€" style="width:70px"></td><td class="n" data-share="${i}"></td><td><button class="s" data-lotdel="${i}" aria-label="Remove row">×</button></td></tr>`).join("");lotCalc()}
+function lotCalc(){const price=num($("lotPrice").value)||0,vals=LOT.map(x=>num(x.v)||0),tot=vals.reduce((a,b)=>a+b,0);
+  LOT.forEach((x,i)=>{const c=$("lotRows").querySelector(`[data-share="${i}"]`);if(c)c.textContent=tot&&price?eur(price*vals[i]/tot):"–"});
+  if(!tot||!price){$("lotOut").innerHTML=`<p class="muted">Enter the lot price and what each item sells for.</p>`;return}
+  const ship=num(S.settings.defShip)||0,n=vals.filter(Boolean).length,net=tot-n*ship,pr=net-price;
+  $("lotOut").innerHTML=`<div class="kv"><span>Total resale value</span><b>${eur(tot)}</b></div><div class="kv"><span>You pay</span><b>${Math.round(price/tot*100)}% of resale value</b></div><div class="kv"><span>Expected profit${ship?` after ${eur(ship)} shipping each`:""}</span><b class="${pr>=0?"pos":"neg"}">${eur(pr)}</b></div><p class="muted">${price/tot<=.5?"Good deal: under half of resale value.":price/tot<=.7?"Okay deal if they sell fast.":"Thin margin. Only worth it if the figs sell quickly or you want them anyway."}</p>`}
+$("lotRows").addEventListener("input",e=>{const i=e.target.dataset.lot;if(i==null)return;LOT[i][e.target.dataset.k]=e.target.value;lotSave();lotCalc()});
+$("lotRows").addEventListener("click",e=>{const i=e.target.dataset.lotdel;if(i==null)return;LOT.splice(+i,1);if(!LOT.length)LOT.push({n:"",r:"",v:""});lotSave();lotDraw()});
+["lotPrice","lotSrc"].forEach(id=>$(id).addEventListener("input",()=>{lotSave();lotCalc()}));
+$("lotAddRow").addEventListener("click",()=>{LOT.push({n:"",r:"",v:""});lotSave();lotDraw();$("lotRows").querySelector(`[data-lot="${LOT.length-1}"]`).focus()});
+$("lotClear").addEventListener("click",()=>{LOT=[{n:"",r:"",v:""},{n:"",r:"",v:""},{n:"",r:"",v:""}];$("lotPrice").value="";lotSave();lotDraw()});
+$("lotSave").addEventListener("click",async()=>{const price=num($("lotPrice").value)||0,items=LOT.filter(x=>x.n.trim()),tot=items.reduce((a,x)=>a+(num(x.v)||0),0);
+  if(!items.length){notice("Add at least one item with a name.");return}notice("");
+  for(const x of items){const v=num(x.v);const o={name:x.n.trim(),ref:x.r.trim(),status:"In stock",platform:"",src:$("lotSrc").value.trim(),bought:localDate(),date:"",listed:"",note:"From a lot of "+items.length};
+    if(price)o.buy=Math.round((tot?price*(v||0)/tot:price/items.length)*100)/100;if(v)o.ask=v;await add("lego",o)}
+  toast(`Added ${items.length} items to stock.`);LOT=[{n:"",r:"",v:""},{n:"",r:"",v:""},{n:"",r:"",v:""}];$("lotPrice").value="";lotSave();lotDraw()});
+lotDraw();
+
+/* ---- GUITAR: scales ---- */
+const NOTES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const SCALES={"Minor pentatonic":[0,3,5,7,10],"Major pentatonic":[0,2,4,7,9],"Blues":[0,3,5,6,7,10],"Major":[0,2,4,5,7,9,11],"Natural minor":[0,2,3,5,7,8,10]};
+const DEG={0:"1",1:"b2",2:"2",3:"b3",4:"3",5:"4",6:"b5",7:"5",8:"b6",9:"6",10:"b7",11:"7"};
+$("scKey").innerHTML=NOTES.map((n,i)=>`<option value="${i}">${n}</option>`).join("");$("scType").innerHTML=Object.keys(SCALES).map(n=>`<option>${n}</option>`).join("");
+$("scKey").value=ls.get("scKey","9");$("scType").value=ls.get("scType","Minor pentatonic");$("scShow").value=ls.get("scShow","deg");
+function drawFret(){const k=+$("scKey").value,sc=SCALES[$("scType").value],show=$("scShow").value;ls.set("scKey",k);ls.set("scType",$("scType").value);ls.set("scShow",show);
+  const F=15,W=36,H=22,X=f=>24+f*W,Y=i=>14+(5-i)*H;let g=`<svg class="fret" viewBox="0 0 ${X(F)+18} ${Y(-1)+12}" width="${X(F)+18}" style="max-width:none;color:var(--ink)">`;
+  for(let f=0;f<=F;f++)g+=`<line x1="${X(f)}" x2="${X(f)}" y1="${Y(5)}" y2="${Y(0)}" stroke="currentColor" stroke-opacity="${f?.35:.9}" stroke-width="${f?1:3}"/>`;
+  [3,5,7,9,15].forEach(f=>g+=`<circle cx="${X(f)-W/2}" cy="${Y(2.5)}" r="3" fill="currentColor" fill-opacity=".15"/>`);g+=`<circle cx="${X(12)-W/2}" cy="${Y(1.5)}" r="3" fill="currentColor" fill-opacity=".15"/><circle cx="${X(12)-W/2}" cy="${Y(3.5)}" r="3" fill="currentColor" fill-opacity=".15"/>`;
+  for(let i=0;i<6;i++)g+=`<line x1="${X(0)}" x2="${X(F)}" y1="${Y(i)}" y2="${Y(i)}" stroke="currentColor" stroke-opacity=".6"/>`;
+  for(let i=0;i<6;i++)for(let f=0;f<=F;f++){const n=(OPEN[i]+f)%12,iv=(n-k+12)%12;if(!sc.includes(iv))continue;const cx=f?X(f)-W/2:10,root=iv===0;
+    g+=`<circle cx="${cx}" cy="${Y(i)}" r="9" fill="${root?"var(--red)":"var(--card)"}" stroke="${root?"var(--red)":"currentColor"}"/><text x="${cx}" y="${Y(i)+3.5}" text-anchor="middle" fill="${root?"#fff":"currentColor"}">${show==="deg"?DEG[iv]:NOTES[n]}</text>`}
+  for(let f=1;f<=F;f++)if([3,5,7,9,12,15].includes(f))g+=`<text x="${X(f)-W/2}" y="${Y(-1)+6}" text-anchor="middle" fill="currentColor" fill-opacity=".6">${f}</text>`;
+  $("fret").innerHTML=g+"</svg>";
+  $("scInfo").textContent=`${NOTES[k]} ${$("scType").value.toLowerCase()}: ${sc.map(i=>NOTES[(k+i)%12]).join(" ")}. Red dots are the root. Scroll sideways for higher frets.`}
+["scKey","scType","scShow"].forEach(id=>$(id).addEventListener("change",drawFret));drawFret();
+$("scPlay").addEventListener("click",()=>{try{actx=actx||new AudioContext();actx.resume();const k=+$("scKey").value,sc=SCALES[$("scType").value].concat(12),base=48+k,t0=actx.currentTime;
+  sc.forEach((iv,j)=>{const f=440*Math.pow(2,(base+iv-69)/12),t=t0+j*.35,o=actx.createOscillator(),g=actx.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.2,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.33);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.35)})}catch(e){notice("Sound isn't available here.")}});
+
+/* ---- global search ---- */
+function openSearch(){$("srch").hidden=false;$("srchIn").value="";$("srchOut").innerHTML="";setTimeout(()=>$("srchIn").focus(),30)}
+$("srchBtn").addEventListener("click",openSearch);$("srchX").addEventListener("click",()=>$("srch").hidden=true);
+$("srch").addEventListener("click",e=>{if(e.target===$("srch")||e.target.parentElement===$("srch"))$("srch").hidden=true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("srch").hidden=true;if((e.metaKey||e.ctrlKey)&&e.key==="k"){e.preventDefault();openSearch()}});
+$("srchIn").addEventListener("input",()=>{const q=$("srchIn").value.trim().toLowerCase();if(q.length<2){$("srchOut").innerHTML="";return}
+  const hit=t=>String(t||"").toLowerCase().includes(q),R=[];
+  S.lego.filter(p=>hit(p.name)||hit(p.ref)||hit(p.note)).slice(0,8).forEach(p=>R.push(["LEGO",`${p.ref?p.ref+" · ":""}${p.name}`,`${p.status}${p.platform?" · "+p.platform:""} · ${eur(p.status==="Sold"?p.sold:p.ask)}`,()=>{goSub("lego","lego","stock");fillForm(p);setTimeout(()=>$("legoForm").scrollIntoView({block:"center"}),50)}]));
+  S.hunt.filter(h=>hit(h.name)||hit(h.ref)).forEach(h=>R.push(["Hunt",h.name,"max buy list",()=>goSub("lego","lego","hunt")]));
+  S.cards.filter(c=>hit(c.front)||hit(c.back)).slice(0,6).forEach(c=>R.push(["Card",c.front,c.deck+" · "+c.back,()=>goSub("school","school","cards")]));
+  S.exams.filter(x=>hit(x.subject)||hit(x.topics)).forEach(x=>R.push(["Exam",x.subject+" "+x.kind,x.date+(x.topics?" · "+x.topics:""),()=>goSub("school","school","exams")]));
+  S.songs.filter(x=>hit(x.title)||hit(x.artist)).forEach(x=>R.push(["Song",x.title,(x.artist||"")+" · "+x.status,()=>goSub("guitar","guitar","songs")]));
+  S.todos.filter(t=>hit(t.text)).forEach(t=>R.push(["To-do",t.text,t.done?"done":"open",()=>{location.hash="home"}]));
+  S.money.filter(m=>hit(m.note)||hit(m.cat)).slice(0,5).forEach(m=>R.push(["Money",`${m.type==="in"?"+":"−"}${eur(m.amt)} ${m.cat}`,m.date+(m.note?" · "+m.note:""),()=>goSub("life","life","money")]));
+  S.game.filter(g=>hit(g.title)).forEach(g=>R.push(["Game",g.title,g.status,()=>goSub("tools","tools","game")]));
+  TOOLS.filter(t=>hit(t.n)||hit(t.d)).forEach(t=>R.push(["Tool",t.n,t.k,()=>goSub("tools","tools","mine")]));
+  srchR=R;$("srchOut").innerHTML=R.map((r,i)=>`<li data-sr="${i}"><span><span class="pill">${esc(r[0])}</span> <b>${esc(r[1])}</b><br><small class="muted">${esc(r[2])}</small></span></li>`).join("")||`<li class="muted">Nothing found.</li>`});
+let srchR=[];$("srchOut").addEventListener("click",e=>{const li=e.target.closest("[data-sr]");if(!li)return;$("srch").hidden=true;srchR[+li.dataset.sr][3]()});
 
 /* ---- render all ---- */
 const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
