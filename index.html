@@ -147,7 +147,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     </div>
     <div class="card">
       <h3>To-do and notes</h3>
-      <form id="todoForm" class="row"><input id="todoIn" placeholder="Add something…" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
+      <form id="todoForm" class="row"><input id="todoIn" placeholder="Add something…" style="flex:1" autocomplete="off"><input id="todoDue" type="date" style="width:auto" aria-label="Due date (optional)"><button class="p">Add</button></form>
       <ul class="list" id="todoList" style="margin-top:10px"></ul>
     </div>
     <div class="card">
@@ -398,6 +398,12 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
         </form>
         <div id="gOut" style="margin-top:12px"></div>
       </div>
+      <div class="card" style="margin-top:14px">
+        <h3>What do I need next time?</h3>
+        <p class="muted">Pick a subject and the average you want. Assumes the next grade counts the same as each earlier one.</p>
+        <div class="f"><label>Subject<select id="gpSub"></select></label><label>Target average (points)<input id="gpTgt" inputmode="decimal" value="10"></label><label>Grades still to come<input id="gpN" inputmode="numeric" value="1"></label></div>
+        <div id="gpOut" style="margin-top:10px"></div>
+      </div>
     </div>
     <div class="sub" data-group="school" data-sub="abi" hidden>
       <div class="card" style="margin-top:10px">
@@ -646,6 +652,9 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <label style="margin-top:10px">Import a backup file<input type="file" id="bkImport" accept=".json,application/json"></label>
           <p class="muted" id="bkMsg"></p>
           <p class="muted" id="bkLast"></p>
+          <h3 style="margin-top:14px;font-size:17px">Automatic snapshots</h3>
+          <p class="muted">The hub keeps a copy of your data from each of the last 3 days you opened it, on this device. Use it if you delete or import something by mistake.</p>
+          <ul class="list" id="snapList"></ul>
         </div>
         <div class="card">
           <h3>Settings</h3>
@@ -729,11 +738,13 @@ function renderHome(){
   const abiTxt=abi?Math.max(0,daysBetween(today,abi))+" days":"Set date";
   const due=dueCards("").length,nextEx=S.exams.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
   $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+stat(String(n.held.length),"LEGO items held")+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"");
-  const open=S.todos.filter(t=>!t.done).sort((a,b)=>a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).slice(-5);
-  $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
+  const open=S.todos.filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(-5);
+  const dueTxt=t=>{if(!t.due||t.done)return"";const k=daysBetween(today,t.due);return ` <span class="pill" style="${k<0?"background:var(--red);color:#fff":""}">${k<0?(-k)+"d late":k===0?"today":k===1?"tomorrow":parseDay(t.due).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}</span>`};
+  $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}${dueTxt(t)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
   const at=[],L=(txt,v,g,sub)=>at.push(`<a href="#${v}" data-gv="${v}" data-gg="${g||""}" data-gs="${sub||""}" style="color:inherit;text-decoration:none;flex:1">${txt}</a>`);
   S.exams.filter(x=>x.date>=today&&daysBetween(today,x.date)<=7).sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{const k=daysBetween(today,x.date);L(`<b>${esc(x.subject)} ${esc(x.kind)}</b> ${k===0?"today":k===1?"tomorrow":"in "+k+" days"}${x.topics?": "+esc(x.topics):""}`,"school","school","exams")});
   if(due)L(`${due} flashcards due for review.`,"school","school","cards");
+  S.todos.filter(t=>!t.done&&t.due&&t.due<=today).forEach(t=>L(`To-do ${t.due<today?"overdue":"due today"}: ${esc(t.text)}`,"home"));
   const st=n.stale.length;if(st)L(`${st} listing${st>1?"s":""} up for 30+ days. Repost or drop the price, starting with ${esc(n.stale.sort((a,b)=>String(a.listed).localeCompare(String(b.listed)))[0].name)}.`,"lego","lego","stats");
   ["eBay","Vinted","Kleinanzeigen"].forEach(pl=>{const a=n.yearSold.filter(p=>p.platform===pl);const r=a.reduce((t,p)=>t+(p.sold||0),0);
     if(a.length>=30||r>=2000)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Past the DAC7 limit, so ${pl} reports you. Keep buy receipts.`,"lego","lego","tax");
@@ -745,9 +756,9 @@ function renderHome(){
   $("attn").innerHTML=at.map(x=>`<li>${x}</li>`).join("")||`<li class="muted">All clear.</li>`;
 }
 $("attn").addEventListener("click",e=>{const a=e.target.closest("[data-gv]");if(!a)return;e.preventDefault();goSub(a.dataset.gv,a.dataset.gg,a.dataset.gs)});
-$("todoForm").addEventListener("submit",e=>{e.preventDefault();const v=$("todoIn").value.trim();if(!v)return;add("todos",{text:v,done:false});$("todoIn").value=""});
+$("todoForm").addEventListener("submit",e=>{e.preventDefault();const v=$("todoIn").value.trim();if(!v)return;add("todos",{text:v,done:false,due:$("todoDue").value||""});$("todoIn").value="";$("todoDue").value=""});
 $("todoList").addEventListener("click",e=>{const t=e.target;
-  if(t.dataset.t){const x=S.todos.find(q=>q.id===t.dataset.t);if(x)put("todos",x.id,Object.assign(strip(x),{done:t.checked}))}
+  if(t.dataset.t){const x=S.todos.find(q=>q.id===t.dataset.t);if(x)put("todos",x.id,Object.assign(strip(x),{done:t.checked,doneAt:t.checked?Date.now():undefined}))}
   if(t.dataset.tdel)del("todos",t.dataset.tdel)});
 
 /* ---- LEGO view ---- */
@@ -870,7 +881,7 @@ function renderAnalytics(){
   $("byPlat").innerHTML=plats.map(x=>`<div><div class="row" style="justify-content:space-between"><b>${x.pl}</b><span class="muted">${x.c} sold · ${eur(x.rev)} · avg ${eur(x.rev/x.c)}</span></div><div class="bar"><i style="width:${(x.rev/pm*100).toFixed(0)}%;background:${PCOL[x.pl]}"></i></div>${x.pr?`<small class="muted">Known profit ${eur(x.pr)}</small>`:""}</div>`).join("");
   $("anTop").innerHTML=sold.slice().sort((a,b)=>b.sold-a.sold).slice(0,6).map(p=>`<div class="kv"><span>${esc(p.name)}<br><small class="muted">${esc(p.date)} · ${esc(p.platform||"")}</small></span><b>${eur(p.sold)}</b></div>`).join("");
   const slow=S.lego.filter(p=>p.status==="Listed"&&p.listed).sort((a,b)=>String(a.listed).localeCompare(String(b.listed))).slice(0,6);
-  $("anSlow").innerHTML=slow.length?slow.map(p=>`<div class="kv"><span>${esc(p.name)}<br><small class="muted">${esc(p.platform||"")} · ${eur(p.ask)}</small></span><b>${daysBetween(p.listed,localDate())} days</b></div>`).join(""):`<p class="muted">Nothing listed with a listing date.</p>`;
+  $("anSlow").innerHTML=slow.length?slow.map(p=>`<div class="kv"><span>${esc(p.name)}<br><small class="muted">${esc(p.platform||"")} · ${eur(p.ask)} · ${daysBetween(p.listed,localDate())} days</small></span><span style="white-space:nowrap">${p.ask?`<button class="s" data-drop="${esc(p.id)}" title="Lower the price by 10%">−10%</button> `:""}<button class="s" data-repost="${esc(p.id)}" title="Mark as reposted today">Reposted</button></span></div>`).join(""):`<p class="muted">Nothing listed with a listing date.</p>`;
   const sm=Array(12).fill(0);sold.forEach(p=>sm[+p.date.slice(5,7)-1]++);const smx=Math.max(1,...sm);
   const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   $("anSeason").innerHTML=sm.map((c,i)=>`<div class="row" style="gap:8px;flex-wrap:nowrap"><span style="width:34px" class="muted">${MN[i]}</span><div class="bar" style="flex:1;margin:4px 0"><i style="width:${(c/smx*100).toFixed(0)}%"></i></div><span style="width:28px;text-align:right">${c}</span></div>`).join("");
@@ -960,9 +971,9 @@ function renderSchool(){
     const subs=[...new Set(G.map(g=>g.subject))].sort();
     const avg=G.reduce((t,g)=>t+g.points,0)/G.length;
     const note=p=>Math.max(1,Math.min(6,(17-p)/3)).toFixed(1).replace(".",",");
-    $("gOut").innerHTML=`<p><b>Average ${avg.toFixed(1)} points</b> (about grade ${note(avg)})</p><div class="scroll"><table><thead><tr><th>Subject</th><th class="n">Avg</th><th>Grades</th></tr></thead><tbody>`+
+    $("gOut").innerHTML=`<p><b>Average ${avg.toFixed(1)} points</b> (about grade ${note(avg)})</p><div class="scroll"><table><thead><tr><th>Subject</th><th class="n">Avg</th><th>Trend</th><th>Grades</th></tr></thead><tbody>`+
       subs.map(s=>{const a=G.filter(g=>g.subject===s);const av=a.reduce((t,g)=>t+g.points,0)/a.length;
-        return `<tr><td>${esc(s)}</td><td class="n">${av.toFixed(1)}</td><td>${a.map(g=>`<button class="s" data-gdel="${esc(g.id)}" title="Delete">${esc(g.sem)}: ${g.points}${g.lk?" LK":""}</button>`).join(" ")}</td></tr>`}).join("")+`</tbody></table></div><p class="muted">Tap a grade to delete it.</p>`}
+        return `<tr><td>${esc(s)}</td><td class="n">${av.toFixed(1)}</td><td>${spark(a.slice().sort((x,y)=>(x.createdAt||0)-(y.createdAt||0)).map(g=>g.points),15)}</td><td>${a.map(g=>`<button class="s" data-gdel="${esc(g.id)}" title="Delete">${esc(g.sem)}: ${g.points}${g.lk?" LK":""}</button>`).join(" ")}</td></tr>`}).join("")+`</tbody></table></div><p class="muted">Tap a grade to delete it.</p>`}
   const wk=Date.now()-7*864e5,by={};
   S.study.filter(x=>x.createdAt>wk).forEach(x=>by[x.subject]=(by[x.subject]||0)+x.minutes);
   const e=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
@@ -1213,17 +1224,18 @@ $("hList").addEventListener("click",e=>{const t=e.target,h=S.habits.find(x=>x.id
   put("habits",h.id,Object.assign(strip(h),{days:d.filter(x=>daysBetween(x,today)<400)}))});
 function renderHabits(){const today=localDate();
   $("hList").innerHTML=S.habits.slice().sort((a,b)=>a.createdAt-b.createdAt).map(h=>{const d=h.days||[];
-    const week=[6,5,4,3,2,1,0].map(i=>{const t=new Date();t.setDate(t.getDate()-i);return d.includes(localDate(t))?"■":"□"}).join("");
-    return `<li class="${d.includes(today)?"done":""}"><input type="checkbox" data-h="${esc(h.id)}" ${d.includes(today)?"checked":""} style="width:22px;min-height:22px" aria-label="Done today"><span>${esc(h.name)}<br><small class="muted">${week} · ${hStreak(d)} day streak</small></span><button class="s" data-hdel="${esc(h.id)}">×</button></li>`}).join("")||`<li class="muted">Add a habit to track it daily.</li>`}
+    const ds=new Set(d),cells=[];for(let i=55;i>=0;i--){const t=new Date();t.setDate(t.getDate()-i);cells.push(ds.has(localDate(t)))}
+    const done8=cells.filter(Boolean).length,week=`<span style="display:inline-grid;grid-template-columns:repeat(28,7px);gap:2px;vertical-align:middle">${cells.map(c=>`<i style="width:7px;height:7px;border-radius:1px;background:${c?"var(--ok)":"var(--line)"}"></i>`).join("")}</span> ${Math.round(done8/56*100)}% of 8 weeks`;
+    return `<li><input type="checkbox" data-h="${esc(h.id)}" ${d.includes(today)?"checked":""} style="width:22px;min-height:22px" aria-label="Done today"><span>${esc(h.name)}<br><small class="muted">${week} · ${hStreak(d)} day streak</small></span><button class="s" data-hdel="${esc(h.id)}">×</button></li>`}).join("")||`<li class="muted">Add a habit to track it daily.</li>`}
 $("wForm").addEventListener("submit",e=>{e.preventDefault();const x=$("w_ex").value.trim();if(!x)return;
   add("workouts",{ex:x,kg:num($("w_kg").value),sr:$("w_sr").value.trim(),day:localDate()});$("w_kg").value=""});
 $("wOut").addEventListener("click",e=>{const id=e.target.dataset.wdel;if(id)del("workouts",id)});
 function renderGym(){const W=S.workouts,ex=[...new Set(W.map(w=>w.ex))];
   $("exList").innerHTML=ex.map(x=>`<option value="${esc(x)}">`).join("");
   if(!W.length){$("wOut").innerHTML=`<p class="muted">Log a set to start tracking your lifts.</p>`;return}
-  $("wOut").innerHTML=`<div class="scroll"><table><thead><tr><th>Exercise</th><th class="n">Last</th><th class="n">Best</th><th class="n">Sessions</th></tr></thead><tbody>`+
+  $("wOut").innerHTML=`<div class="scroll"><table><thead><tr><th>Exercise</th><th class="n">Last</th><th class="n">Best</th><th class="n">Est. max</th><th>Trend</th></tr></thead><tbody>`+
     ex.sort().map(x=>{const a=W.filter(w=>w.ex===x).sort((p,q)=>q.createdAt-p.createdAt),best=Math.max(0,...a.map(w=>w.kg||0));
-      return `<tr><td>${esc(x)}</td><td class="n">${a[0].kg!=null?a[0].kg+" kg":"–"} ${esc(a[0].sr||"")}</td><td class="n">${best?best+" kg":"–"}</td><td class="n">${a.length}</td></tr>`}).join("")+`</tbody></table></div>`+
+      return `<tr><td>${esc(x)}</td><td class="n">${a[0].kg!=null?a[0].kg+" kg":"–"} ${esc(a[0].sr||"")}</td><td class="n">${best?best+" kg":"–"}</td><td class="n">${a.some(w=>w.kg)?Math.round(Math.max(...a.map(e1rm)))+" kg":"–"}</td><td>${spark(a.slice().reverse().map(e1rm).filter(Boolean))}</td></tr>`}).join("")+`</tbody></table></div><p class="muted">Est. max is your estimated one-rep max (Epley formula) from weight and reps. Write sets × reps like 3×8.</p>`+
     `<ul class="list" style="margin-top:10px">`+W.slice().sort((p,q)=>q.createdAt-p.createdAt).slice(0,5).map(w=>`<li><span>${esc(w.day)} · ${esc(w.ex)} ${w.kg!=null?w.kg+" kg":""} ${esc(w.sr||"")}</span><button class="s" data-wdel="${esc(w.id)}" aria-label="Delete">×</button></li>`).join("")+`</ul>`}
 
 /* ---- GUITAR: tones ---- */
@@ -1335,8 +1347,40 @@ function showUsage(){const u=JSON.parse(ls.get("usage","{}")||"{}"),m=localDate(
   $("usageInfo").textContent=`This month: ${x.calls} Claude calls, ${x.search} web searches, about $${usd.toFixed(2)} (Claude Opus 5.5 at $4 / $20 per million tokens, searches $10 per 1,000). Rough estimate: check your Anthropic Console for the real bill.`}
 showUsage();
 
+/* ---- LEGO: price drop / repost ---- */
+$("anSlow").addEventListener("click",e=>{const t=e.target,id=t.dataset.drop||t.dataset.repost,p=S.lego.find(x=>x.id===id);if(!p)return;
+  if(t.dataset.drop){const na=Math.max(1,Math.floor(p.ask*0.9*2)/2);put("lego",id,Object.assign(strip(p),{ask:na,drops:(p.drops||0)+1}));toast(`${p.name}: now ${eur(na)}. Change it on ${p.platform||"the platform"} too.`)}
+  else{put("lego",id,Object.assign(strip(p),{listed:localDate(),reposts:(p.reposts||0)+1}));toast("Marked as reposted today.")}});
+
+/* ---- sparkline ---- */
+function spark(vals,max,w=80,h=22){if(vals.length<2)return"";const mx=max??Math.max(...vals),mn=max!=null?0:Math.min(...vals),r=mx-mn||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*(w-4)+2).toFixed(1)},${(h-2-(v-mn)/r*(h-4)).toFixed(1)}`).join(" ");
+  const up=vals[vals.length-1]>=vals[0];return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="vertical-align:middle"><polyline points="${pts}" fill="none" stroke="${up?"var(--ok)":"var(--red)"}" stroke-width="2" stroke-linejoin="round"/></svg>`}
+
+/* ---- SCHOOL: grade planner ---- */
+function renderGradePlan(){const subs=[...new Set(S.grades.map(g=>g.subject))].sort();const cur=$("gpSub").value||ls.get("gpSub","");
+  $("gpSub").innerHTML=subs.map(x=>`<option>${esc(x)}</option>`).join("");if(subs.includes(cur))$("gpSub").value=cur;calcGradePlan()}
+function calcGradePlan(){const sub=$("gpSub").value;ls.set("gpSub",sub);const a=S.grades.filter(g=>g.subject===sub).map(g=>g.points);
+  if(!sub||!a.length){$("gpOut").innerHTML=`<p class="muted">Add grades first.</p>`;return}
+  const tgt=num($("gpTgt").value)??10,n=Math.max(1,Math.round(num($("gpN").value)||1)),sum=a.reduce((t,x)=>t+x,0),avg=sum/a.length;
+  const need=(tgt*(a.length+n)-sum)/n;
+  $("gpOut").innerHTML=`<div class="kv"><span>Now</span><b>${avg.toFixed(1)} points from ${a.length} grade${a.length>1?"s":""}</b></div><div class="kv"><span>You need</span><b class="${need>15?"neg":need<=avg?"pos":""}">${need<=0?"any result":need>15?"more than 15: not possible":need.toFixed(1)+" points"+(n>1?" on average":"")}</b></div>`}
+["gpSub","gpTgt","gpN"].forEach(i=>$(i).addEventListener("input",calcGradePlan));
+
+/* ---- GYM: estimated 1-rep max ---- */
+const repsOf=sr=>{const m=String(sr||"").match(/[x×*]\s*(\d+)/i);return m?+m[1]:null};
+const e1rm=w=>w.kg&&repsOf(w.sr)?w.kg*(1+Math.min(12,repsOf(w.sr))/30):w.kg||0;
+
+/* ---- snapshots ---- */
+function snapKeys(){const k=[];try{for(let i=0;i<localStorage.length;i++){const x=localStorage.key(i);if(x&&x.startsWith("hub-snap-"))k.push(x)}}catch(e){}return k.sort().reverse()}
+function takeSnap(){try{const key="hub-snap-"+localDate();if(localStorage.getItem(key)==null&&Object.keys(DATA).length)localStorage.setItem(key,JSON.stringify(DATA));snapKeys().slice(3).forEach(k=>localStorage.removeItem(k))}catch(e){}}
+function renderSnaps(){const k=snapKeys();$("snapList").innerHTML=k.map(x=>{let n=0;try{const d=JSON.parse(localStorage.getItem(x));Object.values(d).forEach(c=>n+=Object.keys(c||{}).length)}catch(e){}
+  return `<li><span>${esc(x.slice(9))} · ${n} items</span><button class="s" data-snap="${esc(x)}">Restore</button></li>`}).join("")||`<li class="muted">No snapshot yet. One is saved each day you open the hub with data in it.</li>`}
+$("snapList").addEventListener("click",e=>{const k=e.target.dataset.snap;if(!k)return;if(!e.target.dataset.armed){e.target.dataset.armed=1;e.target.textContent="Replace all data?";return}
+  try{const d=JSON.parse(localStorage.getItem(k));localStorage.setItem("hub-snap-before-restore",JSON.stringify(DATA));Object.keys(DATA).forEach(c=>delete DATA[c]);Object.assign(DATA,d);persist();COLL.concat("settings").forEach(emit);$("bkMsg").textContent="Restored the snapshot from "+k.slice(9)+".";renderSnaps()}catch(err){$("bkMsg").textContent="That snapshot couldn't be read."}});
+
 /* ---- render all ---- */
-const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt()},school:()=>{renderSchool();renderAbi();renderExams();renderCards()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
@@ -1373,7 +1417,7 @@ $("bkExport").addEventListener("click",()=>{download(bkText(),bkName(),"applicat
 $("bkShare").addEventListener("click",async()=>{const f=new File([bkText()],bkName(),{type:"application/json"});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"Tim's Hub backup"});bkDone();$("bkMsg").textContent="Shared. AirDrop it to your other device and import it there."}catch(e){if(e.name!=="AbortError")$("bkMsg").textContent="Sharing failed. Use Export instead."}}
   else $("bkMsg").textContent="This browser can't share files. Use Export instead."});
-showBk();
+takeSnap();renderSnaps();showBk();
 $("bkImport").addEventListener("change",async()=>{
   const f=$("bkImport").files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
