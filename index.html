@@ -247,6 +247,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <p class="muted">Checked December 2026: eBay.de is free for private sellers inside Germany (5% if shipped abroad). Vinted charges the seller nothing; the buyer pays about 5% + €0.70. Change these if a platform changes its fees or you go commercial.</p>
           <div id="feeRules"></div>
           <label style="margin-top:8px">My usual shipping cost (€)<input id="defShip" inputmode="decimal"></label>
+          <label style="margin-top:8px">Monthly sales goal (€)<input id="salesGoal" inputmode="decimal" placeholder="300"></label>
         </div>
       </div>
     </div>
@@ -367,7 +368,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <label>&nbsp;<button class="p">Add exam</button></label>
         </form>
         <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Subject</th><th>Topics</th><th class="n">Days</th><th class="n">Result</th><th></th></tr></thead><tbody id="exRows"></tbody></table></div>
-        <p class="muted">Type the points you got into Result after the exam, and it's also added to your grades.</p>
+        <p class="muted">Type the points you got into Result after the exam, and it's also added to your grades. "Plan" adds review to-dos for the days before the exam: 7, 3 and 1 day out (only the ones still ahead).</p>
       </div>
     </div>
     <div class="sub" data-group="school" data-sub="cards" hidden>
@@ -386,6 +387,13 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
             <label style="margin-top:8px">Front<textarea id="c_front" required></textarea></label>
             <label style="margin-top:8px">Back<textarea id="c_back" required></textarea></label>
             <div class="row" style="margin-top:10px"><button class="p">Add card</button></div>
+          </form>
+          <details class="how" style="margin-top:10px"><summary>Paste many at once</summary>
+            <p class="muted" style="margin:6px 0">One card per line: question ; answer. A tab also works, so you can paste two columns from a spreadsheet.</p>
+            <textarea id="bulkCards" placeholder="Einheit der Kraft ; Newton (N)"></textarea>
+            <div class="row" style="margin-top:8px"><button class="s" id="bulkGo">Add to the deck above</button><span class="muted" id="bulkMsg"></span></div>
+          </details>
+          <form hidden>
           </form>
           <datalist id="deckList"></datalist>
         </div>
@@ -476,7 +484,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <div id="splitOut" style="margin-top:10px"></div>
         </div>
         <div class="card">
-          <h3>Recent</h3>
+          <div class="row" style="justify-content:space-between"><h3>Recent</h3><button class="s" id="mCsv">CSV</button></div>
           <ul class="list" id="mList"></ul>
         </div>
       </div>
@@ -762,7 +770,7 @@ function renderHome(){
   const n=legoNums(),abi=S.settings.abiDate,today=localDate();
   const abiTxt=abi?Math.max(0,daysBetween(today,abi))+" days":"Set date";
   const due=dueCards("").length,nextEx=S.exams.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+stat(String(n.held.length),"LEGO items held")+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"");
+  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+(S.settings.salesGoal?stat(Math.round(n.sold.filter(p=>String(p.date||"").startsWith(today.slice(0,7))).reduce((t,p)=>t+(p.sold||0),0)/S.settings.salesGoal*100)+"%","of "+eur(S.settings.salesGoal)+" sales goal"):stat(String(n.held.length),"LEGO items held"))+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"");
   const open=S.todos.filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(-5);
   const dueTxt=t=>{if(!t.due||t.done)return"";const k=daysBetween(today,t.due);return ` <span class="pill" style="${k<0?"background:var(--red);color:#fff":""}">${k<0?(-k)+"d late":k===0?"today":k===1?"tomorrow":parseDay(t.due).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}</span>`};
   $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}${dueTxt(t)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
@@ -1035,7 +1043,7 @@ function renderExams(){const today=localDate();
   const E=S.exams.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const up=E.filter(x=>x.date>=today),past=E.filter(x=>x.date<today).reverse();
   $("exRows").innerHTML=up.concat(past).map(x=>{const d=daysBetween(today,x.date);
-    return `<tr${d<0?' style="opacity:.6"':""}><td>${esc(parseDay(x.date).toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td><b>${esc(x.subject)}</b><br><small class="muted">${esc(x.kind)}</small></td><td>${esc(x.topics||"")}</td><td class="n">${d<0?"–":d===0?"today":d}</td><td class="n"><input class="inl" style="width:60px" data-exres="${esc(x.id)}" inputmode="numeric" value="${x.result??""}" placeholder="pts"></td><td class="n"><button class="s" data-exdel="${esc(x.id)}">×</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">No exams yet. Add your Klausuren to see a countdown.</td></tr>`;
+    return `<tr${d<0?' style="opacity:.6"':""}><td>${esc(parseDay(x.date).toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td><b>${esc(x.subject)}</b><br><small class="muted">${esc(x.kind)}</small></td><td>${esc(x.topics||"")}</td><td class="n">${d<0?"–":d===0?"today":d}</td><td class="n"><input class="inl" style="width:60px" data-exres="${esc(x.id)}" inputmode="numeric" value="${x.result??""}" placeholder="pts"></td><td class="n" style="white-space:nowrap">${d>1&&!x.planned?`<button class="s" data-explan="${esc(x.id)}" title="Add review to-dos before this exam">Plan</button> `:""}<button class="s" data-exdel="${esc(x.id)}">×</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">No exams yet. Add your Klausuren to see a countdown.</td></tr>`;
   $("examSoon").innerHTML=up.slice(0,5).map(x=>{const d=daysBetween(today,x.date);return `<li><span><b>${esc(x.subject)}</b> ${esc(x.kind)}${x.topics?`<br><small class="muted">${esc(x.topics)}</small>`:""}</span><span class="pill">${d===0?"today":d===1?"tomorrow":d+" days"}</span></li>`}).join("")||`<li class="muted">No exams planned. Add them under Exams.</li>`;
   const subs=new Set([...S.grades.map(g=>g.subject),...S.exams.map(x=>x.subject),...S.study.map(x=>x.subject)].filter(Boolean));
   $("subList").innerHTML=[...subs].sort().map(x=>`<option value="${esc(x)}">`).join("");
@@ -1471,8 +1479,22 @@ $("srchIn").addEventListener("input",()=>{const q=$("srchIn").value.trim().toLow
   srchR=R;$("srchOut").innerHTML=R.map((r,i)=>`<li data-sr="${i}"><span><span class="pill">${esc(r[0])}</span> <b>${esc(r[1])}</b><br><small class="muted">${esc(r[2])}</small></span></li>`).join("")||`<li class="muted">Nothing found.</li>`});
 let srchR=[];$("srchOut").addEventListener("click",e=>{const li=e.target.closest("[data-sr]");if(!li)return;$("srch").hidden=true;srchR[+li.dataset.sr][3]()});
 
+/* ---- round 5 ---- */
+$("salesGoal").addEventListener("change",()=>{S.settings.salesGoal=num($("salesGoal").value);put("settings","main",S.settings)});
+function renderGoal(){if(document.activeElement!==$("salesGoal"))$("salesGoal").value=S.settings.salesGoal??"";}
+$("mCsv").addEventListener("click",()=>{const q=v=>{v=v==null?"":String(v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  download("\ufeff"+["date;type;amount;category;whose;note"].concat(S.money.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(m=>[m.date,m.type==="in"?"received":"spent",String(m.amt).replace(".",","),q(m.cat),m.who==="lego"?"LEGO pot":"mine",q(m.note)].join(";"))).join("\n"),"money-"+localDate()+".csv","text/csv")});
+$("bulkGo").addEventListener("click",async()=>{const deck=$("c_deck").value.trim();if(!deck){$("bulkMsg").textContent="Type the deck name above first.";return}
+  const rows=$("bulkCards").value.split("\n").map(l=>l.split(/\t|\s;\s|;/)).filter(r=>r.length>=2&&r[0].trim()&&r.slice(1).join(";").trim());
+  for(const r of rows)await add("cards",{deck,front:r[0].trim(),back:r.slice(1).join(";").trim(),box:0,due:""});
+  $("bulkMsg").textContent=rows.length?`Added ${rows.length} cards.`:"No lines with a ; found.";if(rows.length)$("bulkCards").value=""});
+$("exRows").addEventListener("click",e=>{const id=e.target.dataset.explan;if(!id)return;const x=S.exams.find(q=>q.id===id);if(!x)return;const today=localDate();let n=0;
+  [[7,"Go through all topics, list what you don't know"],[3,"Practice tasks / old Klausur"],[1,"Quick review of weak points, sleep early"]].forEach(([k,t])=>{const d=parseDay(x.date);d.setDate(d.getDate()-k);const ds=localDate(d);
+    if(ds>=today){add("todos",{text:`${x.subject}: ${t}${x.topics&&k===7?" ("+x.topics+")":""}`,done:false,due:ds});n++}});
+  put("exams",id,Object.assign(strip(x),{planned:true}));toast(`Added ${n} review to-dos.`,false)});
+
 /* ---- render all ---- */
-const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
