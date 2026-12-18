@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font: 13px/1.4 -apple-system, sans-serif;
+        width: 260px;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 8px;
+      }
+      .status {
+        padding: 8px;
+        border-radius: 6px;
+        background: #f4f4f4;
+        margin: 8px 0;
+      }
+      button {
+        width: 100%;
+        padding: 6px;
+        margin-top: 6px;
+      }
+      .note {
+        font-size: 11px;
+        color: #888;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Vinted Repost Assistant</h1>
+    <div class="status" id="status">Checking…</div>
+    <button id="clear">Clear pending repost</button>
+    <div class="status" id="queueStatus" style="display:none"></div>
+    <button id="cancelQueue" style="display:none">Cancel repost queue</button>
+    <p class="note">
+      Manual, click-triggered only — no scheduling. Not an official Vinted tool; using it carries account risk.
+    </p>
+    <script src="popup.js"></script>
+  </body>
+</html>
