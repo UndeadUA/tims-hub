@@ -1522,6 +1522,27 @@ $("sync").textContent="";
 COLL.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));soon()}));
 db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};soon()});
 
+/* ---- auto-load sales from data/sales.json (adds new ones once; your edits and deletes stay) ---- */
+async function syncSales(){
+  try{
+    const r=await fetch("data/sales.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
+    const f=await r.json();const inc=f&&f.lego;if(!inc)return;
+    let seen;try{seen=new Set(JSON.parse(ls.get("salesSeen","[]")))}catch(e){seen=new Set()}
+    DATA.lego=DATA.lego||{};let added=0,changed=false;
+    Object.keys(inc).forEach(id=>{
+      if(seen.has(id))return;seen.add(id);changed=true;
+      const old=DATA.lego[id];
+      if(old&&typeof old==="object")DATA.lego[id]=Object.assign({},inc[id],old);
+      else{DATA.lego[id]=inc[id];added++}
+    });
+    if(!changed)return;
+    ls.set("salesSeen",JSON.stringify([...seen]));
+    persist();emit("lego");
+    if(added)toast(`Loaded ${added} sale${added>1?"s":""} from your ledger.`);
+  }catch(e){}
+}
+syncSales();
+
 /* ---- backup ---- */
 const bkText=()=>JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA});
 const bkName=()=>"tims-hub-backup-"+localDate()+".json";
