@@ -432,6 +432,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     <div class="sub" data-group="school" data-sub="abi" hidden>
       <div class="card" style="margin-top:10px">
         <h3>Abitur grade calculator</h3>
+        <label style="max-width:320px;margin-bottom:8px">Bundesland<select id="abiState"><option value="">Not set (general formula)</option><option>Baden-Württemberg</option><option>Bayern</option><option>Berlin</option><option>Brandenburg</option><option>Bremen</option><option>Hamburg</option><option>Hessen</option><option>Mecklenburg-Vorpommern</option><option>Niedersachsen</option><option>Nordrhein-Westfalen</option><option>Rheinland-Pfalz</option><option>Saarland</option><option>Sachsen</option><option>Sachsen-Anhalt</option><option>Schleswig-Holstein</option><option>Thüringen</option></select></label>
         <p class="muted">Block I uses the Q-phase grades, with Leistungskurs grades counted double. Block II is your five exams, each points × 4. Enter the points you expect.</p>
         <div class="f" id="exams"></div>
         <div class="stats" id="abiCalc" style="margin-top:12px"></div>
@@ -994,6 +995,7 @@ function showScan(r){
 }
 
 /* ---- SCHOOL ---- */
+$("abiState").addEventListener("change",()=>{S.settings.abiState=$("abiState").value;put("settings","main",S.settings)});
 $("abiDate").addEventListener("change",()=>{if(!db)return;S.settings.abiDate=$("abiDate").value;put("settings","main",S.settings)});
 function renderSchool(){
   const a=S.settings.abiDate;$("abiDate").value=a||"";
@@ -1176,7 +1178,7 @@ const EX=["1st exam (LK)","2nd exam (LK)","3rd exam","4th exam","5th exam / pres
 $("exams").innerHTML=EX.map((l,i)=>`<label>${l}<input id="ex${i}" inputmode="numeric" placeholder="0–15"></label>`).join("");
 EX.forEach((_,i)=>$("ex"+i).addEventListener("change",()=>{if(!db)return;S.settings.exams=EX.map((_,j)=>$("ex"+j).value.trim());put("settings","main",S.settings)}));
 const gradeOf=E=>Math.max(1,Math.floor((17/3-E/180)*10+1e-9)/10);
-function renderAbi(){
+function renderAbi(){if(document.activeElement!==$("abiState"))$("abiState").value=S.settings.abiState||"";
   const ex=S.settings.exams||[];
   EX.forEach((_,i)=>{const el=$("ex"+i);if(document.activeElement!==el)el.value=ex[i]||""});
   const Q=S.grades.filter(g=>/^Q/.test(g.sem));
@@ -1188,7 +1190,7 @@ function renderAbi(){
   $("abiCalc").innerHTML=stat(EI==null?"–":EI+" / 600","Block I"+(EI!=null&&EI<200?", below 200 minimum":""))+stat(EII==null?"–":EII+" / 300","Block II"+(EII!=null&&EII<100?", below 100 minimum":""))+stat(E==null?"–":gradeOf(E).toFixed(1).replace(".",","),E==null?"final grade":E+" points total");
   if(EI==null){$("abiHint").textContent="Add Q1/Q2 grades above to see Block I.";return}
   $("abiHint").textContent=[1.0,1.5,2.0,2.5].map(g=>{let need=Math.ceil((17/3-g-0.1)*180+1e-9);while(gradeOf(need)>g)need++;
-    const exPts=Math.max(0,need-EI),avg=exPts/20;return `${g.toFixed(1).replace(".",",")} needs about ${avg>15?"more than 15":avg.toFixed(1)} points per exam`}).join(" · ")+". Rules differ a bit by state; this uses the standard formula.";
+    const exPts=Math.max(0,need-EI),avg=exPts/20;return `${g.toFixed(1).replace(".",",")} needs about ${avg>15?"more than 15":avg.toFixed(1)} points per exam`}).join(" · ")+". "+(S.settings.abiState?`Set to ${S.settings.abiState}. `:"")+"Rules differ a bit by state (how many courses count, LK weighting, the 5th component); this uses the standard formula.";
 }
 
 /* ---- LIFE: money ---- */
@@ -1204,7 +1206,7 @@ function renderMoney(){
   const spent=M.filter(m=>m.who==="me"&&m.type==="out"&&String(m.date).startsWith(mo));
   $("mStats").innerHTML=stat(eur(mine),"my balance")+stat(eur(spent.reduce((t,m)=>t+m.amt,0)),"I spent this month")+stat(eur(pot),"LEGO pot balance");
   renderBudget(spent);
-  const sp=S.settings.split;if(document.activeElement!==$("split"))$("split").value=sp??"";
+  const sp=S.settings.split??50;if(document.activeElement!==$("split"))$("split").value=sp;
   const lp=legoNums().totalProfit;
   $("splitOut").innerHTML=sp!=null?`<div class="f">${stat(eur(lp*sp/100),"your share")}${stat(eur(lp*(100-sp)/100),"dad's share")}</div><p class="muted">Of ${eur(lp)} LEGO profit so far.</p>`:`<p class="muted">Set your share to split the LEGO profit.</p>`;
   $("mList").innerHTML=M.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.createdAt-a.createdAt).slice(0,10).map(m=>`<li><span>${esc(m.date)} · ${esc(m.cat)}${m.note?" · "+esc(m.note):""}${m.who==="lego"?" · pot":""}</span><b class="${m.type==="in"?"pos":"neg"}">${m.type==="in"?"+":"−"}${eur(m.amt)}</b><button class="s" data-mdel="${esc(m.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No entries yet.</li>`;
