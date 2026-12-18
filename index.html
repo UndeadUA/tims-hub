@@ -417,7 +417,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <label>Subject<input id="g_sub" required autocomplete="off" list="subList"></label>
           <label>Points<input id="g_pts" inputmode="numeric" required></label>
           <label>Semester<select id="g_sem"><option>Q1.1</option><option>Q1.2</option><option>Q2.1</option><option>Q2.2</option><option>Other</option></select></label>
-          <label>Course<select id="g_lk"><option value="">Grundkurs</option><option value="1">Leistungskurs</option></select></label>
+          <label>Course<select id="g_lk"><option value="">Grundkurs</option><option value="1">P1 / P2 (counts double)</option></select></label>
           <label>&nbsp;<button class="p">Add grade</button></label>
         </form>
         <div id="gOut" style="margin-top:12px"></div>
@@ -432,8 +432,8 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     <div class="sub" data-group="school" data-sub="abi" hidden>
       <div class="card" style="margin-top:10px">
         <h3>Abitur grade calculator</h3>
-        <label style="max-width:320px;margin-bottom:8px">Bundesland<select id="abiState"><option value="">Not set (general formula)</option><option>Baden-Württemberg</option><option>Bayern</option><option>Berlin</option><option>Brandenburg</option><option>Bremen</option><option>Hamburg</option><option>Hessen</option><option>Mecklenburg-Vorpommern</option><option>Niedersachsen</option><option>Nordrhein-Westfalen</option><option>Rheinland-Pfalz</option><option>Saarland</option><option>Sachsen</option><option>Sachsen-Anhalt</option><option>Schleswig-Holstein</option><option>Thüringen</option></select></label>
-        <p class="muted">Block I uses the Q-phase grades, with Leistungskurs grades counted double. Block II is your five exams, each points × 4. Enter the points you expect.</p>
+        <label style="max-width:320px;margin-bottom:8px">Bundesland<select id="abiState"><option value="">Niedersachsen (default)</option><option>Baden-Württemberg</option><option>Bayern</option><option>Berlin</option><option>Brandenburg</option><option>Bremen</option><option>Hamburg</option><option>Hessen</option><option>Mecklenburg-Vorpommern</option><option>Nordrhein-Westfalen</option><option>Rheinland-Pfalz</option><option>Saarland</option><option>Sachsen</option><option>Sachsen-Anhalt</option><option>Schleswig-Holstein</option><option>Thüringen</option></select></label>
+        <p class="muted" id="abiExplain"></p>
         <div class="f" id="exams"></div>
         <div class="stats" id="abiCalc" style="margin-top:12px"></div>
         <p class="muted" id="abiHint"></p>
@@ -460,7 +460,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
               <label>Type<select id="m_type"><option value="out">Spent</option><option value="in">Received</option></select></label>
               <label>Amount (€)<input id="m_amt" inputmode="decimal" required></label>
               <label>Category<select id="m_cat"><option>LEGO buy</option><option>LEGO sale</option><option>Shipping</option><option>Food</option><option>Going out</option><option>Clothes</option><option>Games</option><option>School</option><option>Driving</option><option>Guitar</option><option>Pocket money</option><option>Other</option></select></label>
-              <label>Whose money<select id="m_who"><option value="me">Mine</option><option value="lego">LEGO pot (me + dad)</option></select></label>
+              <label>Whose money<select id="m_who"><option value="me">Mine</option><option value="lego">LEGO business</option></select></label>
               <label>Date<input id="m_date" type="date"></label>
               <label>Note<input id="m_note" autocomplete="off"></label>
             </div>
@@ -480,9 +480,8 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
           <div id="goalOut" style="margin-top:10px"></div>
         </div>
         <div class="card">
-          <h3>LEGO pot split</h3>
-          <label>Your share of LEGO profit (%)<input id="split" inputmode="numeric"></label>
-          <div id="splitOut" style="margin-top:10px"></div>
+          <h3>LEGO business money</h3>
+          <div id="splitOut"></div>
         </div>
         <div class="card">
           <div class="row" style="justify-content:space-between"><h3>Recent</h3><button class="s" id="mCsv">CSV</button></div>
@@ -1181,7 +1180,9 @@ const gradeOf=E=>Math.max(1,Math.floor((17/3-E/180)*10+1e-9)/10);
 function renderAbi(){if(document.activeElement!==$("abiState"))$("abiState").value=S.settings.abiState||"";
   const ex=S.settings.exams||[];
   EX.forEach((_,i)=>{const el=$("ex"+i);if(document.activeElement!==el)el.value=ex[i]||""});
-  const Q=S.grades.filter(g=>/^Q/.test(g.sem));
+  const st=S.settings.abiState||"Niedersachsen";let Q=S.grades.filter(g=>/^Q/.test(g.sem));
+  if(st==="Niedersachsen"&&Q.length>36){const dbl=Q.filter(g=>g.lk),one=Q.filter(g=>!g.lk).sort((a,b)=>b.points-a.points);Q=dbl.concat(one.slice(0,Math.max(0,36-dbl.length)))}
+  $("abiExplain").textContent=st==="Niedersachsen"?"Niedersachsen: Block I is 36 half-year results from Q1.1 to Q2.2. The 8 results of your first two exam subjects (P1, P2) count double, so E I = 40 × points ÷ 44, minimum 200. With more than 36 grades entered, it keeps P1/P2 and your best other results. Block II is your five exams, each × 4, minimum 100, with at least 20 points (5 per exam × 4) in three of them. Enter the points you expect.":"Block I uses the Q-phase grades, with P1/P2 grades counted double. Block II is your five exams, each points × 4. Enter the points you expect.";
   const w=g=>g.lk?2:1,P=Q.reduce((t,g)=>t+g.points*w(g),0),W=Q.reduce((t,g)=>t+w(g),0);
   const EI=W?Math.round(P/W*40):null;
   const pts=EX.map((_,i)=>num($("ex"+i).value)).filter(x=>x!=null);
@@ -1190,7 +1191,7 @@ function renderAbi(){if(document.activeElement!==$("abiState"))$("abiState").val
   $("abiCalc").innerHTML=stat(EI==null?"–":EI+" / 600","Block I"+(EI!=null&&EI<200?", below 200 minimum":""))+stat(EII==null?"–":EII+" / 300","Block II"+(EII!=null&&EII<100?", below 100 minimum":""))+stat(E==null?"–":gradeOf(E).toFixed(1).replace(".",","),E==null?"final grade":E+" points total");
   if(EI==null){$("abiHint").textContent="Add Q1/Q2 grades above to see Block I.";return}
   $("abiHint").textContent=[1.0,1.5,2.0,2.5].map(g=>{let need=Math.ceil((17/3-g-0.1)*180+1e-9);while(gradeOf(need)>g)need++;
-    const exPts=Math.max(0,need-EI),avg=exPts/20;return `${g.toFixed(1).replace(".",",")} needs about ${avg>15?"more than 15":avg.toFixed(1)} points per exam`}).join(" · ")+". "+(S.settings.abiState?`Set to ${S.settings.abiState}. `:"")+"Rules differ a bit by state (how many courses count, LK weighting, the 5th component); this uses the standard formula.";
+    const exPts=Math.max(0,need-EI),avg=exPts/20;return `${g.toFixed(1).replace(".",",")} needs about ${avg>15?"more than 15":avg.toFixed(1)} points per exam`}).join(" · ")+". "+((S.settings.abiState||"Niedersachsen")==="Niedersachsen"?"Uses the Niedersachsen rules above. Your school picks exactly which 36 results count, so treat this as an estimate.":"Rules differ a bit by state (how many courses count, which are doubled, the 5th component); this uses the standard formula.");
 }
 
 /* ---- LIFE: money ---- */
@@ -1199,16 +1200,15 @@ $("mForm").addEventListener("submit",e=>{e.preventDefault();const a=num($("m_amt
   add("money",{type:$("m_type").value,amt:a,cat:$("m_cat").value,who:$("m_who").value,date:$("m_date").value||localDate(),note:$("m_note").value.trim()});
   $("m_amt").value="";$("m_note").value=""});
 $("mList").addEventListener("click",e=>{const id=e.target.dataset.mdel;if(id)del("money",id)});
-$("split").addEventListener("change",()=>{if(!db)return;S.settings.split=num($("split").value);put("settings","main",S.settings)});
+
 function renderMoney(){
   const M=S.money,mo=localDate().slice(0,7),sg=m=>m.type==="in"?m.amt:-m.amt;
   const mine=M.filter(m=>m.who==="me").reduce((t,m)=>t+sg(m),0),pot=M.filter(m=>m.who==="lego").reduce((t,m)=>t+sg(m),0);
   const spent=M.filter(m=>m.who==="me"&&m.type==="out"&&String(m.date).startsWith(mo));
-  $("mStats").innerHTML=stat(eur(mine),"my balance")+stat(eur(spent.reduce((t,m)=>t+m.amt,0)),"I spent this month")+stat(eur(pot),"LEGO pot balance");
+  $("mStats").innerHTML=stat(eur(mine),"my balance")+stat(eur(spent.reduce((t,m)=>t+m.amt,0)),"I spent this month")+stat(eur(pot),"LEGO business balance");
   renderBudget(spent);
-  const sp=S.settings.split??50;if(document.activeElement!==$("split"))$("split").value=sp;
-  const lp=legoNums().totalProfit;
-  $("splitOut").innerHTML=sp!=null?`<div class="f">${stat(eur(lp*sp/100),"your share")}${stat(eur(lp*(100-sp)/100),"dad's share")}</div><p class="muted">Of ${eur(lp)} LEGO profit so far.</p>`:`<p class="muted">Set your share to split the LEGO profit.</p>`;
+  const lp=legoNums();const yr=lp.yearSold;
+  $("splitOut").innerHTML=`<div class="kv"><span>Known LEGO profit, all time</span><b>${eur(lp.totalProfit)}</b></div><div class="kv"><span>Sales revenue ${lp.yr}</span><b>${eur(yr.reduce((t,p)=>t+(p.sold||0),0))}</b></div><div class="kv"><span>Money logged as LEGO business</span><b>${eur(pot)}</b></div><p class="muted">Log LEGO buys and payouts as "LEGO business" to keep them apart from your own spending.</p>`;
   $("mList").innerHTML=M.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.createdAt-a.createdAt).slice(0,10).map(m=>`<li><span>${esc(m.date)} · ${esc(m.cat)}${m.note?" · "+esc(m.note):""}${m.who==="lego"?" · pot":""}</span><b class="${m.type==="in"?"pos":"neg"}">${m.type==="in"?"+":"−"}${eur(m.amt)}</b><button class="s" data-mdel="${esc(m.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No entries yet.</li>`;
 }
 
