@@ -54,6 +54,7 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 ul.list li{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 10px}
 ul.list li span{flex:1;overflow-wrap:anywhere}
 ul.list li.done span{text-decoration:line-through;color:var(--soft)}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
 .muted{color:var(--soft);font-size:14px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
@@ -69,7 +70,37 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .result{margin-top:12px;background:var(--bg);border-radius:8px;padding:12px}
 .links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration-color:var(--red)}
 .links small{display:block;font-weight:400;color:var(--soft)}
+.btnlink{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;background:var(--red);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
 .pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--yel);color:#111;white-space:nowrap}
+.subnav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px;scrollbar-width:none}
+.subnav::-webkit-scrollbar{display:none}
+.subnav button{flex-shrink:0;border-radius:99px;min-height:38px;white-space:nowrap;font-size:14px}
+.subnav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sub[hidden]{display:none!important}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.col{background:var(--bg);border-radius:10px;padding:10px;display:grid;gap:8px;align-content:start}
+.col h4{margin:0;font:700 15px "Space Grotesk",sans-serif;text-transform:uppercase;letter-spacing:.05em;display:flex;justify-content:space-between}
+.tcard{background:var(--card);border-radius:8px;padding:8px 10px;display:grid;gap:6px}
+.tcard p{margin:0;font-size:14px;color:var(--soft);white-space:pre-wrap}
+.flash{background:var(--bg);border-radius:12px;padding:22px 16px;min-height:150px;display:grid;place-items:center;text-align:center;font-size:20px;cursor:pointer;white-space:pre-wrap;border:2px solid var(--line)}
+.flash.back{border-color:var(--red)}
+.chords{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.chords figure{margin:0;background:var(--bg);border-radius:8px;padding:6px;text-align:center}
+.chords figcaption{font-weight:700;font-family:"Space Grotesk",sans-serif}
+.chords svg{width:100%;height:auto;color:var(--ink)}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--soft);font-size:11px;font-family:Inter,sans-serif}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.out{background:var(--bg);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:14.5px;margin-top:6px}
+textarea{min-height:90px;resize:vertical}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.kv:last-child{border-bottom:0}
+.kv b{font-variant-numeric:tabular-nums}
+details.how summary{cursor:pointer;font-weight:600;margin-top:6px}
+details.how ol{margin:6px 0 0;padding-left:20px}
+input.inl{min-height:36px;padding:4px 8px;width:90px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -105,9 +136,109 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="v-lego" class="view" hidden>
   <section class="wrap">
     <h2>LEGO</h2>
-    <div class="stats" id="legoStats" style="margin-bottom:16px"></div>
-    <div class="grid">
-      <div class="card scan">
+    <div class="stats" id="legoStats" style="margin-top:16px"></div>
+    <div class="subnav" data-group="lego">
+      <button data-sub="stock">Stock</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="tax">Tax limits</button>
+    </div>
+
+    <div class="sub" data-group="lego" data-sub="stock">
+      <div class="card" style="margin-top:10px">
+        <h3 id="legoFormTitle">Add item</h3>
+        <form id="legoForm">
+          <div class="f">
+            <label>BrickLink no.<input id="l_ref" placeholder="njo0109" autocomplete="off"></label>
+            <label>Name<input id="l_name" required autocomplete="off"></label>
+            <label>Status<select id="l_status"><option>In stock</option><option>Listed</option><option>Sold</option></select></label>
+            <label>Platform<select id="l_plat"><option value="">None</option><option>eBay</option><option>Vinted</option><option>Kleinanzeigen</option><option>Other</option></select></label>
+            <label>Bought for (€)<input id="l_buy" inputmode="decimal"></label>
+            <label>Listed at (€)<input id="l_ask" inputmode="decimal"></label>
+            <label>Sold for (€)<input id="l_sold" inputmode="decimal"></label>
+            <label>Shipping and fees (€)<input id="l_fees" inputmode="decimal"></label>
+            <label>Listed on<input id="l_listed" type="date"></label>
+            <label>Sold on<input id="l_date" type="date"></label>
+            <label>Bought from<input id="l_src" placeholder="Kleinanzeigen, flea market…" autocomplete="off"></label>
+            <label>Condition<select id="l_cond"><option value="">–</option><option>New / sealed</option><option>Used, complete</option><option>Used, incomplete</option></select></label>
+          </div>
+          <label style="margin-top:10px">Notes<input id="l_note" autocomplete="off"></label>
+          <div class="row" style="margin-top:10px"><button class="p" id="legoSave">Add item</button><button type="button" id="legoFeeCalc" title="Fill fees from the platform's fee rule plus your usual shipping">Calc fees</button><button type="button" id="legoCancel" hidden>Cancel</button><button type="button" id="legoDel" hidden class="neg">Delete</button></div>
+        </form>
+      </div>
+      <div class="card" style="margin-top:14px" id="costCard" hidden>
+        <h3>Sales missing a buy price</h3>
+        <p class="muted">Profit only counts once the buy price is known. Type what you paid and it saves straight away. Leave it empty if you don't remember.</p>
+        <div class="scroll"><table><thead><tr><th>Sold</th><th>Item</th><th class="n">Sold for</th><th class="n">Bought for</th></tr></thead><tbody id="costRows"></tbody></table></div>
+        <div class="row" style="margin-top:8px"><button class="s" id="costMore">Show more</button></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="row" style="justify-content:space-between"><h3>Stock and sales</h3>
+          <div class="row"><input id="legoQ" type="search" placeholder="Search" style="width:150px"><select id="legoFilter" style="width:auto"><option value="">All</option><option>In stock</option><option>Listed</option><option>Sold</option></select><select id="legoPlatF" style="width:auto"><option value="">All platforms</option><option>eBay</option><option>Vinted</option><option>Kleinanzeigen</option><option>Other</option></select><button class="s" id="csvBtn">CSV</button></div></div>
+        <div class="scroll"><table><thead><tr><th>Item</th><th>Status</th><th class="n">Bought</th><th class="n">Ask/sold</th><th class="n">Profit</th><th></th></tr></thead><tbody id="legoRows"></tbody></table></div>
+        <div class="row" style="margin-top:8px"><span class="muted" id="legoCount"></span><button class="s" id="legoMore" hidden>Show more</button></div>
+      </div>
+    </div>
+
+    <div class="sub" data-group="lego" data-sub="stats" hidden>
+      <div class="grid" style="margin-top:10px">
+        <div class="card chart" style="grid-column:1/-1">
+          <div class="row" style="justify-content:space-between"><h3>Revenue by month</h3><select id="anRange" style="width:auto"><option value="12">Last 12 months</option><option value="24">Last 24 months</option><option value="all">All time</option></select></div>
+          <div id="anChart"></div>
+          <div class="legend" id="anLegend"></div>
+        </div>
+        <div class="card"><h3>Key numbers</h3><div id="anKeys"></div></div>
+        <div class="card"><h3>By platform</h3><div id="byPlat"></div></div>
+        <div class="card"><h3>Best sales</h3><div id="anTop"></div></div>
+        <div class="card"><h3>Slow stock</h3><p class="muted">Listed the longest. Drop the price or repost these first.</p><div id="anSlow"></div></div>
+        <div class="card"><h3>Season</h3><p class="muted">Sales per calendar month across all years. Plan buying and listing around the busy months.</p><div id="anSeason"></div></div>
+      </div>
+    </div>
+
+    <div class="sub" data-group="lego" data-sub="calc" hidden>
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <h3>What do I keep?</h3>
+          <div class="f">
+            <label>Platform<select id="fcPlat"></select></label>
+            <label>Sale price (€)<input id="fcPrice" inputmode="decimal" value="20"></label>
+            <label>I paid (€)<input id="fcBuy" inputmode="decimal" value="8"></label>
+            <label>Shipping I pay (€)<input id="fcShip" inputmode="decimal"></label>
+          </div>
+          <div id="fcOut" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>What should I ask?</h3>
+          <div class="f">
+            <label>I paid (€)<input id="fcBuy2" inputmode="decimal" value="8"></label>
+            <label>Profit I want (€)<input id="fcWant" inputmode="decimal" value="10"></label>
+          </div>
+          <div id="fcOut2" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>Fee rules</h3>
+          <p class="muted">Checked December 2026: eBay.de is free for private sellers inside Germany (5% if shipped abroad). Vinted charges the seller nothing; the buyer pays about 5% + €0.70. Change these if a platform changes its fees or you go commercial.</p>
+          <div id="feeRules"></div>
+          <label style="margin-top:8px">My usual shipping cost (€)<input id="defShip" inputmode="decimal"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="sub" data-group="lego" data-sub="list" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Listing writer</h3>
+        <p class="muted">Claude writes the title and description for eBay and Vinted in German. Add a photo for a better result. Uses your Claude API key (Tools tab), about a cent per listing.</p>
+        <div class="f">
+          <label>Item<input id="lgName" placeholder="sw0001a Luke Skywalker" autocomplete="off"></label>
+          <label>Condition<select id="lgCond"><option>Used, complete</option><option>Used, incomplete</option><option>New / sealed</option></select></label>
+          <label>Price (€)<input id="lgPrice" inputmode="decimal"></label>
+          <label>Photo<input type="file" id="lgFile" accept="image/*"></label>
+        </div>
+        <label style="margin-top:10px">Extra details<input id="lgNote" placeholder="Smoke-free, no box, small scratch on torso…" autocomplete="off"></label>
+        <div class="row" style="margin-top:10px"><button class="p" id="lgGo">Write listing</button><select id="lgPick" style="width:auto"><option value="">Or pick from stock…</option></select></div>
+        <div id="lgOut"></div>
+      </div>
+    </div>
+
+    <div class="sub" data-group="lego" data-sub="scan" hidden>
+      <div class="card scan" style="margin-top:10px">
         <h3>Buy-scanner</h3>
         <p class="muted">Take a photo of a fig or set. You get the ID, a price estimate from recent sales, and the most you should pay. Needs your Claude API key (Tools tab).</p>
         <div class="f">
@@ -119,36 +250,21 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
         <div class="row" style="margin-top:10px"><button class="p" id="scanBtn" disabled>Identify and price</button></div>
         <div id="scanOut"></div>
       </div>
-      <div class="card">
-        <h3>Tax report counter, <span id="yr"></span></h3>
-        <p class="muted">Each platform reports you to the Finanzamt once you hit 30 sales or €2,000 in a year there.</p>
-        <div id="dac7"></div>
-        <h3 style="margin-top:14px">Profit by platform</h3>
-        <div id="byPlat"></div>
-      </div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <h3 id="legoFormTitle">Add item</h3>
-      <form id="legoForm">
-        <div class="f">
-          <label>BrickLink no.<input id="l_ref" placeholder="njo0109" autocomplete="off"></label>
-          <label>Name<input id="l_name" required autocomplete="off"></label>
-          <label>Status<select id="l_status"><option>In stock</option><option>Listed</option><option>Sold</option></select></label>
-          <label>Platform<select id="l_plat"><option value="">None</option><option>eBay</option><option>Vinted</option><option>Kleinanzeigen</option><option>Other</option></select></label>
-          <label>Bought for (€)<input id="l_buy" inputmode="decimal"></label>
-          <label>Listed at (€)<input id="l_ask" inputmode="decimal"></label>
-          <label>Sold for (€)<input id="l_sold" inputmode="decimal"></label>
-          <label>Shipping and fees (€)<input id="l_fees" inputmode="decimal"></label>
-          <label>Listed on<input id="l_listed" type="date"></label>
-          <label>Sold on<input id="l_date" type="date"></label>
+
+    <div class="sub" data-group="lego" data-sub="tax" hidden>
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <h3>Tax report counter, <span id="yr"></span></h3>
+          <p class="muted">Each platform reports you to the Bundeszentralamt für Steuern (DAC7) once you reach 30 sales or €2,000 in a calendar year there. Being reported is not a tax bill by itself, but keep your buy receipts.</p>
+          <div id="dac7"></div>
         </div>
-        <div class="row" style="margin-top:10px"><button class="p" id="legoSave">Add item</button><button type="button" id="legoCancel" hidden>Cancel</button><button type="button" id="legoDel" hidden class="neg">Delete</button></div>
-      </form>
-    </div>
-    <div class="card" style="margin-top:14px">
-      <div class="row" style="justify-content:space-between"><h3>Stock and sales</h3>
-        <select id="legoFilter" style="width:auto"><option value="">All</option><option>In stock</option><option>Listed</option><option>Sold</option></select></div>
-      <div class="scroll"><table><thead><tr><th>Item</th><th>Status</th><th class="n">Bought</th><th class="n">Ask/sold</th><th class="n">Profit</th><th></th></tr></thead><tbody id="legoRows"></tbody></table></div>
+        <div class="card">
+          <h3>Private sale or business?</h3>
+          <p class="muted">What the Finanzamt looks at for your LEGO. This is a rough guide from your numbers, not tax advice.</p>
+          <div id="taxHint"></div>
+        </div>
+      </div>
     </div>
   </section>
 </div>
@@ -157,42 +273,102 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="v-school" class="view" hidden>
   <section class="wrap">
     <h2>School</h2>
-    <div class="grid" style="margin-top:16px">
-      <div class="card">
-        <h3>Abitur countdown</h3>
-        <div class="big" id="abiDays">–</div>
-        <p class="muted" id="abiLbl">Set the date of your first Abitur exam.</p>
-        <label>First exam<input type="date" id="abiDate"></label>
-      </div>
-      <div class="card">
-        <h3>Study timer</h3>
-        <div class="big" id="tmr">25:00</div>
-        <div class="f" style="margin-top:10px">
-          <label>Subject<input id="tSub" placeholder="Physik" autocomplete="off"></label>
-          <label>Minutes<input id="tMin" inputmode="numeric" value="25"></label>
+    <div class="subnav" data-group="school">
+      <button data-sub="today">Study</button><button data-sub="exams">Exams</button><button data-sub="cards">Flashcards</button><button data-sub="grades">Grades</button><button data-sub="abi">Abitur calc</button>
+    </div>
+    <div class="sub" data-group="school" data-sub="today">
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <h3>Abitur countdown</h3>
+          <div class="big" id="abiDays">–</div>
+          <p class="muted" id="abiLbl">Set the date of your first Abitur exam.</p>
+          <label>First exam<input type="date" id="abiDate"></label>
         </div>
-        <div class="row" style="margin-top:10px"><button class="p" id="tGo">Start</button><button id="tStop">Stop</button></div>
-        <div id="studyLog" style="margin-top:12px"></div>
+        <div class="card">
+          <h3>Study timer</h3>
+          <div class="big" id="tmr">25:00</div>
+          <div class="f" style="margin-top:10px">
+            <label>Subject<input id="tSub" placeholder="Physik" autocomplete="off" list="subList"></label>
+            <label>Minutes<input id="tMin" inputmode="numeric" value="25"></label>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="p" id="tGo">Start</button><button id="tStop">Stop</button></div>
+          <div id="studyLog" style="margin-top:12px"></div>
+        </div>
+        <div class="card">
+          <h3>Coming up</h3>
+          <ul class="list" id="examSoon"></ul>
+        </div>
       </div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <h3>Grades (points 0–15)</h3>
-      <form id="gForm" class="f">
-        <label>Subject<input id="g_sub" required autocomplete="off"></label>
-        <label>Points<input id="g_pts" inputmode="numeric" required></label>
-        <label>Semester<select id="g_sem"><option>Q1.1</option><option>Q1.2</option><option>Q2.1</option><option>Q2.2</option><option>Other</option></select></label>
-        <label>Course<select id="g_lk"><option value="">Grundkurs</option><option value="1">Leistungskurs</option></select></label>
-        <label>&nbsp;<button class="p">Add grade</button></label>
-      </form>
-      <div id="gOut" style="margin-top:12px"></div>
+    <div class="sub" data-group="school" data-sub="exams" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Exam planner</h3>
+        <form id="exForm" class="f">
+          <label>Subject<input id="ex_sub" required autocomplete="off" list="subList"></label>
+          <label>Date<input id="ex_date" type="date" required></label>
+          <label>Kind<select id="ex_kind"><option>Klausur</option><option>Test</option><option>Abitur</option><option>Presentation</option><option>Other</option></select></label>
+          <label>Topics<input id="ex_topics" autocomplete="off"></label>
+          <label>&nbsp;<button class="p">Add exam</button></label>
+        </form>
+        <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Subject</th><th>Topics</th><th class="n">Days</th><th class="n">Result</th><th></th></tr></thead><tbody id="exRows"></tbody></table></div>
+        <p class="muted">Type the points you got into Result after the exam, and it's also added to your grades.</p>
+      </div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <h3>Abitur grade calculator</h3>
-      <p class="muted">Block I uses the Q-phase grades above, with Leistungskurs grades counted double. Block II is your five exams, each points × 4. Enter the points you expect.</p>
-      <div class="f" id="exams"></div>
-      <div class="stats" id="abiCalc" style="margin-top:12px"></div>
-      <p class="muted" id="abiHint"></p>
+    <div class="sub" data-group="school" data-sub="cards" hidden>
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <div class="row" style="justify-content:space-between"><h3>Review</h3><select id="fcDeck" style="width:auto"></select></div>
+          <p class="muted" id="fcInfo"></p>
+          <div class="flash" id="fcCard" tabindex="0" role="button" aria-label="Flip card">No cards due.</div>
+          <div class="row" style="margin-top:10px" id="fcBtns" hidden><button id="fcAgain" class="neg">Again</button><button id="fcHard">Hard</button><button class="p" id="fcGood">Got it</button></div>
+          <p class="muted">Tap the card to flip. "Got it" moves it up a box so it comes back later: 1, 3, 7, 16, then 35 days.</p>
+        </div>
+        <div class="card">
+          <h3>Add cards</h3>
+          <form id="cardForm">
+            <label>Deck<input id="c_deck" required autocomplete="off" list="deckList" placeholder="Physik: Elektrisches Feld"></label>
+            <label style="margin-top:8px">Front<textarea id="c_front" required></textarea></label>
+            <label style="margin-top:8px">Back<textarea id="c_back" required></textarea></label>
+            <div class="row" style="margin-top:10px"><button class="p">Add card</button></div>
+          </form>
+          <datalist id="deckList"></datalist>
+        </div>
+        <div class="card">
+          <h3>Make cards with Claude</h3>
+          <p class="muted">Paste your notes or a textbook page. Claude turns them into question cards in the same language. Uses your API key.</p>
+          <label>Deck<input id="ai_deck" autocomplete="off" list="deckList"></label>
+          <label style="margin-top:8px">Notes<textarea id="ai_notes" style="min-height:140px"></textarea></label>
+          <div class="row" style="margin-top:10px"><button class="p" id="aiCards">Make cards</button><span class="muted" id="aiMsg"></span></div>
+        </div>
+        <div class="card">
+          <h3>Decks</h3>
+          <div id="deckOut"></div>
+        </div>
+      </div>
     </div>
+    <div class="sub" data-group="school" data-sub="grades" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Grades (points 0–15)</h3>
+        <form id="gForm" class="f">
+          <label>Subject<input id="g_sub" required autocomplete="off" list="subList"></label>
+          <label>Points<input id="g_pts" inputmode="numeric" required></label>
+          <label>Semester<select id="g_sem"><option>Q1.1</option><option>Q1.2</option><option>Q2.1</option><option>Q2.2</option><option>Other</option></select></label>
+          <label>Course<select id="g_lk"><option value="">Grundkurs</option><option value="1">Leistungskurs</option></select></label>
+          <label>&nbsp;<button class="p">Add grade</button></label>
+        </form>
+        <div id="gOut" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="sub" data-group="school" data-sub="abi" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Abitur grade calculator</h3>
+        <p class="muted">Block I uses the Q-phase grades, with Leistungskurs grades counted double. Block II is your five exams, each points × 4. Enter the points you expect.</p>
+        <div class="f" id="exams"></div>
+        <div class="stats" id="abiCalc" style="margin-top:12px"></div>
+        <p class="muted" id="abiHint"></p>
+      </div>
+    </div>
+    <datalist id="subList"></datalist>
   </section>
 </div>
 
@@ -200,37 +376,89 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="v-life" class="view" hidden>
   <section class="wrap">
     <h2>Life</h2>
-    <div class="stats" id="mStats" style="margin:16px 0"></div>
-    <div class="grid">
-      <div class="card">
-        <h3>Money ledger</h3>
-        <form id="mForm">
-          <div class="f">
-            <label>Type<select id="m_type"><option value="out">Spent</option><option value="in">Received</option></select></label>
-            <label>Amount (€)<input id="m_amt" inputmode="decimal" required></label>
-            <label>Category<select id="m_cat"><option>LEGO buy</option><option>LEGO sale</option><option>Shipping</option><option>Food</option><option>Going out</option><option>Clothes</option><option>Games</option><option>School</option><option>Pocket money</option><option>Other</option></select></label>
-            <label>Whose money<select id="m_who"><option value="me">Mine</option><option value="lego">LEGO pot (me + dad)</option></select></label>
-            <label>Date<input id="m_date" type="date"></label>
-            <label>Note<input id="m_note" autocomplete="off"></label>
-          </div>
-          <div class="row" style="margin-top:10px"><button class="p">Add</button></div>
-        </form>
-        <h3 style="margin-top:16px">Where it went this month</h3>
-        <div id="mCats"></div>
+    <div class="subnav" data-group="life">
+      <button data-sub="money">Money</button><button data-sub="drive">Driving</button><button data-sub="habits">Habits</button><button data-sub="gym">Gym</button>
+    </div>
+    <div class="sub" data-group="life" data-sub="money">
+      <div class="stats" id="mStats" style="margin:10px 0 14px"></div>
+      <div class="grid">
+        <div class="card">
+          <h3>Money ledger</h3>
+          <form id="mForm">
+            <div class="f">
+              <label>Type<select id="m_type"><option value="out">Spent</option><option value="in">Received</option></select></label>
+              <label>Amount (€)<input id="m_amt" inputmode="decimal" required></label>
+              <label>Category<select id="m_cat"><option>LEGO buy</option><option>LEGO sale</option><option>Shipping</option><option>Food</option><option>Going out</option><option>Clothes</option><option>Games</option><option>School</option><option>Driving</option><option>Guitar</option><option>Pocket money</option><option>Other</option></select></label>
+              <label>Whose money<select id="m_who"><option value="me">Mine</option><option value="lego">LEGO pot (me + dad)</option></select></label>
+              <label>Date<input id="m_date" type="date"></label>
+              <label>Note<input id="m_note" autocomplete="off"></label>
+            </div>
+            <div class="row" style="margin-top:10px"><button class="p">Add</button></div>
+          </form>
+          <h3 style="margin-top:16px">This month vs budget</h3>
+          <div id="mCats"></div>
+        </div>
+        <div class="card">
+          <h3>Monthly budget</h3>
+          <p class="muted">Set a limit per category. Leave empty for no limit.</p>
+          <div class="f" id="budgetIn"></div>
+        </div>
+        <div class="card">
+          <h3>Savings goal</h3>
+          <div class="f"><label>Goal<input id="goalName" placeholder="Driving licence" autocomplete="off"></label><label>Target (€)<input id="goalAmt" inputmode="decimal"></label></div>
+          <div id="goalOut" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>LEGO pot split</h3>
+          <label>Your share of LEGO profit (%)<input id="split" inputmode="numeric"></label>
+          <div id="splitOut" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>Recent</h3>
+          <ul class="list" id="mList"></ul>
+        </div>
       </div>
-      <div class="card">
-        <h3>LEGO pot split</h3>
-        <label>Your share of LEGO profit (%)<input id="split" inputmode="numeric"></label>
-        <div id="splitOut" style="margin-top:10px"></div>
-        <h3 style="margin-top:16px">Recent</h3>
-        <ul class="list" id="mList"></ul>
+    </div>
+    <div class="sub" data-group="life" data-sub="drive" hidden>
+      <div class="stats" id="dStats" style="margin:10px 0 14px"></div>
+      <div class="grid">
+        <div class="card">
+          <h3>Log a lesson</h3>
+          <form id="dForm" class="f">
+            <label>Date<input id="d_date" type="date"></label>
+            <label>Kind<select id="d_kind"><option>Normal</option><option>Überland</option><option>Autobahn</option><option>Nacht</option><option>Theory</option><option>Exam</option></select></label>
+            <label>Minutes<input id="d_min" inputmode="numeric" value="45"></label>
+            <label>Cost (€)<input id="d_cost" inputmode="decimal"></label>
+            <label>Notes<input id="d_note" placeholder="Parking, roundabouts…" autocomplete="off"></label>
+            <label>&nbsp;<button class="p">Log</button></label>
+          </form>
+          <ul class="list" id="dList" style="margin-top:12px"></ul>
+        </div>
+        <div class="card">
+          <h3>Required for class B</h3>
+          <p class="muted">Sonderfahrten, 45 minutes each, plus theory: 12 Grundstoff and 2 Zusatzstoff double lessons. A reform with shorter theory is planned for 2027 but isn't law yet.</p>
+          <div id="dReq"></div>
+        </div>
+        <div class="card">
+          <h3>Theory test practice</h3>
+          <form id="dtForm" class="f">
+            <label>Error points<input id="dt_err" inputmode="numeric" required></label>
+            <label>&nbsp;<button class="p">Log try</button></label>
+          </form>
+          <p class="muted">The real test is passed with 10 error points or fewer (no two 5-point mistakes). Log your practice runs from the app you use.</p>
+          <div id="dtOut"></div>
+        </div>
       </div>
-      <div class="card">
+    </div>
+    <div class="sub" data-group="life" data-sub="habits" hidden>
+      <div class="card" style="margin-top:10px">
         <h3>Habits</h3>
         <form id="hForm" class="row"><input id="hIn" placeholder="New habit, e.g. 10k steps" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
         <ul class="list" id="hList" style="margin-top:10px"></ul>
       </div>
-      <div class="card">
+    </div>
+    <div class="sub" data-group="life" data-sub="gym" hidden>
+      <div class="card" style="margin-top:10px">
         <h3>Gym log</h3>
         <form id="wForm" class="f">
           <label>Exercise<input id="w_ex" list="exList" required autocomplete="off"></label>
@@ -249,28 +477,62 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="v-guitar" class="view" hidden>
   <section class="wrap">
     <h2>Guitar</h2>
-    <div class="grid" style="margin-top:16px">
-      <div class="card">
-        <h3>Metronome</h3>
-        <div class="big"><span id="bpmV">80</span> <span style="font-size:20px">BPM</span></div>
-        <input type="range" id="bpm" min="40" max="220" value="80" style="padding:0">
-        <div class="row" style="margin-top:10px"><button id="bpmDn">−5</button><button class="p" id="metGo">Start</button><button id="bpmUp">+5</button>
-        <label style="flex-direction:row;display:flex;gap:6px;align-items:center">Beats<select id="beats" style="width:auto"><option>4</option><option>3</option><option>6</option></select></label></div>
+    <div class="subnav" data-group="guitar">
+      <button data-sub="play">Practice</button><button data-sub="songs">Songs</button><button data-sub="chords">Chords</button>
+    </div>
+    <div class="sub" data-group="guitar" data-sub="play">
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <h3>Metronome</h3>
+          <div class="big"><span id="bpmV">80</span> <span style="font-size:20px">BPM</span></div>
+          <input type="range" id="bpm" min="40" max="220" value="80" style="padding:0">
+          <div class="row" style="margin-top:10px"><button id="bpmDn">−5</button><button class="p" id="metGo">Start</button><button id="bpmUp">+5</button><button id="tapBtn">Tap</button>
+          <label style="flex-direction:row;display:flex;gap:6px;align-items:center">Beats<select id="beats" style="width:auto"><option>4</option><option>3</option><option>6</option></select></label></div>
+        </div>
+        <div class="card">
+          <h3>Tuning tones</h3>
+          <p class="muted">Tap a string to hear its note and tune to it by ear. Standard tuning, E A D G B E.</p>
+          <div class="row" id="tones"></div>
+        </div>
+        <div class="card">
+          <h3>Chord change drill</h3>
+          <p class="muted">Pick two chords and count clean changes in one minute. Beat your record.</p>
+          <div class="f"><label>From<select id="ccA"></select></label><label>To<select id="ccB"></select></label></div>
+          <div class="big" id="ccT" style="margin-top:8px">60</div>
+          <div class="row" style="margin-top:8px"><button class="p" id="ccGo">Start</button><button id="ccHit" disabled>+1 change</button></div>
+          <div id="ccOut" class="muted" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h3>Practice log</h3>
+          <div class="stats" id="gStats" style="margin:0 0 12px"></div>
+          <label style="margin-bottom:10px">Weekly goal (minutes)<input id="gGoal" inputmode="numeric" placeholder="120"></label>
+          <form id="pForm" class="f">
+            <label>Minutes<input id="p_min" inputmode="numeric" required value="20"></label>
+            <label>What<input id="p_what" placeholder="Barre chords, song…" autocomplete="off"></label>
+            <label>&nbsp;<button class="p">Log</button></label>
+          </form>
+          <ul class="list" id="pList" style="margin-top:10px"></ul>
+        </div>
       </div>
-      <div class="card">
-        <h3>Tuning tones</h3>
-        <p class="muted">Tap a string to hear its note and tune to it by ear. Standard tuning, E A D G B E.</p>
-        <div class="row" id="tones"></div>
-      </div>
-      <div class="card">
-        <h3>Practice log</h3>
-        <div class="stats" id="gStats" style="margin:0 0 12px"></div>
-        <form id="pForm" class="f">
-          <label>Minutes<input id="p_min" inputmode="numeric" required value="20"></label>
-          <label>What<input id="p_what" placeholder="Barre chords, song…" autocomplete="off"></label>
-          <label>&nbsp;<button class="p">Log</button></label>
+    </div>
+    <div class="sub" data-group="guitar" data-sub="songs" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Song list</h3>
+        <form id="sForm" class="f">
+          <label>Song<input id="s_title" required autocomplete="off"></label>
+          <label>Artist<input id="s_artist" autocomplete="off"></label>
+          <label>Chords<input id="s_chords" placeholder="G D Em C" autocomplete="off"></label>
+          <label>Tabs link<input id="s_url" type="url" placeholder="https://…" autocomplete="off"></label>
+          <label>&nbsp;<button class="p">Add song</button></label>
         </form>
-        <ul class="list" id="pList" style="margin-top:10px"></ul>
+        <div class="cols" id="songCols" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="sub" data-group="guitar" data-sub="chords" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Chord chart</h3>
+        <p class="muted">The open chords most songs use, plus the first barre chords. × means don't play that string, ○ means play it open. Tap a chord to hear it.</p>
+        <div class="chords" id="chords"></div>
       </div>
     </div>
   </section>
@@ -280,50 +542,79 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="v-tools" class="view" hidden>
   <section class="wrap">
     <h2>Tools</h2>
-    <div class="grid" style="margin-top:16px">
-      <div class="card">
-        <h3>EUR ↔ UAH</h3>
-        <div class="f">
-          <label>EUR<input id="cEur" inputmode="decimal" value="10"></label>
-          <label>UAH<input id="cUah" inputmode="decimal"></label>
-          <label>1 EUR = UAH<input id="cRate" inputmode="decimal" value="48"></label>
-        </div>
-        <p class="muted">Set the rate yourself. It's remembered.</p>
-      </div>
-      <div class="card">
-        <h3>Units</h3>
-        <div class="f">
-          <label>Value<input id="uVal" inputmode="decimal" value="1"></label>
-          <label>Convert<select id="uKind">
-            <option value="in-cm">inch → cm</option><option value="cm-in">cm → inch</option>
-            <option value="lb-kg">lb → kg</option><option value="kg-lb">kg → lb</option>
-            <option value="mi-km">mile → km</option><option value="km-mi">km → mile</option>
-            <option value="f-c">°F → °C</option><option value="c-f">°C → °F</option></select></label>
-        </div>
-        <div class="big" id="uOut" style="font-size:36px;margin-top:10px"></div>
-      </div>
-      <div class="card">
-        <h3>Backup and settings</h3>
-        <p class="muted">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over.</p>
-        <div class="row"><button class="p" id="bkExport">Export backup</button><label style="display:inline-block"><span class="muted">Import file</span><input type="file" id="bkImport" accept=".json,application/json"></label></div>
-        <p class="muted" id="bkMsg"></p>
-        <label style="margin-top:10px">Claude API key for the scanner<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
-        <p class="muted">Stored only on this device. Each scan costs a few cents on your Anthropic account.</p>
-      </div>
-      <div class="card" style="grid-column:1/-1">
-        <h3>My tools</h3>
-        <div class="grid" id="toolDash"></div>
-      </div>
-      <div class="card links">
+    <div class="subnav" data-group="tools">
+      <button data-sub="mine">My tools</button><button data-sub="game">Game board</button><button data-sub="util">Converters</button><button data-sub="set">Backup and settings</button>
+    </div>
+    <div class="sub" data-group="tools" data-sub="mine">
+      <div class="grid" id="toolDash" style="margin-top:10px"></div>
+      <div class="card links" style="margin-top:14px">
         <h3>Pages and docs</h3>
         <p class="muted">These open on claude.ai, so they need a device that can open artifacts.</p>
-        <a href="https://claude.ai/artifact/5cxfEMn2ZwDVTjqN8wCtMq" target="_blank" rel="noopener">Tim's Workbench<small>Extensions and scripts: Minifig Lookup, Vinted Repost, Crosslister, Kleinanzeigen monitor</small></a>
+        <a href="https://claude.ai/artifact/5cxfEMn2ZwDVTjqN8wCtMq" target="_blank" rel="noopener">Tim's Workbench<small>The old hub. Everything in it now lives here too.</small></a>
         <a href="https://claude.ai/artifact/X7EzH64cQAWN3oxyrzaB6f" target="_blank" rel="noopener">LEGO Sales Ledger<small>Your older sales records</small></a>
         <a href="https://claude.ai/artifact/4FrMXnweGev9gyHxf4whUG" target="_blank" rel="noopener">BrickLink parts store plan<small>Christian's lot</small></a>
         <a href="https://claude.ai/artifact/3sDAB7BASqz1ghvciELkbh" target="_blank" rel="noopener">Chess trainer</a>
         <a href="https://claude.ai/artifact/QYYM1nQxL3Gj42GV6aLmqh" target="_blank" rel="noopener">Grades sheet, 11th grade</a>
         <a href="https://claude.ai/artifact/T52gfCehCPUUjvD6YsqBhn" target="_blank" rel="noopener">Don't Touch game plan</a>
         <a href="https://claude.ai/artifact/M2ddgNn1hSaVigdctzCpW5" target="_blank" rel="noopener">Invoker AutoHotkey guide</a>
+      </div>
+    </div>
+    <div class="sub" data-group="tools" data-sub="game" hidden>
+      <div class="card" style="margin-top:10px">
+        <h3>Don't Touch: next steps</h3>
+        <p class="muted">Co-op physics comedy in Unity. Keep the steps small, like "first level greybox", and move them along.</p>
+        <form id="gmForm" class="row"><input id="gmIn" placeholder="Next small step…" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
+        <div class="cols" id="gmCols" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="sub" data-group="tools" data-sub="util" hidden>
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <h3>EUR ↔ UAH</h3>
+          <div class="f">
+            <label>EUR<input id="cEur" inputmode="decimal" value="10"></label>
+            <label>UAH<input id="cUah" inputmode="decimal"></label>
+            <label>1 EUR = UAH<input id="cRate" inputmode="decimal" value="48"></label>
+          </div>
+          <p class="muted">Set the rate yourself. It's remembered.</p>
+        </div>
+        <div class="card">
+          <h3>Units</h3>
+          <div class="f">
+            <label>Value<input id="uVal" inputmode="decimal" value="1"></label>
+            <label>Convert<select id="uKind">
+              <option value="in-cm">inch → cm</option><option value="cm-in">cm → inch</option>
+              <option value="lb-kg">lb → kg</option><option value="kg-lb">kg → lb</option>
+              <option value="mi-km">mile → km</option><option value="km-mi">km → mile</option>
+              <option value="f-c">°F → °C</option><option value="c-f">°C → °F</option></select></label>
+          </div>
+          <div class="big" id="uOut" style="font-size:36px;margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>Percent</h3>
+          <div class="f"><label>Old<input id="pcA" inputmode="decimal" value="20"></label><label>New<input id="pcB" inputmode="decimal" value="25"></label></div>
+          <div id="pcOut" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="sub" data-group="tools" data-sub="set" hidden>
+      <div class="grid" style="margin-top:10px">
+        <div class="card">
+          <h3>Backup</h3>
+          <p class="muted">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over. Importing merges: nothing on that device is deleted.</p>
+          <div class="row"><button class="p" id="bkExport">Export backup</button><button id="bkShare">Share…</button></div>
+          <label style="margin-top:10px">Import a backup file<input type="file" id="bkImport" accept=".json,application/json"></label>
+          <p class="muted" id="bkMsg"></p>
+          <p class="muted" id="bkLast"></p>
+        </div>
+        <div class="card">
+          <h3>Settings</h3>
+          <label>Theme<select id="themeSel"><option value="">Same as phone</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label style="margin-top:10px">Your name<input id="nameIn" autocomplete="off" placeholder="Tim"></label>
+          <label style="margin-top:10px">Claude API key<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+          <p class="muted">Used by the buy-scanner, listing writer and flashcard maker. Stored only on this device. Each call costs a cent or a few on your Anthropic account.</p>
+          <div id="storeInfo" class="muted"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -343,7 +634,8 @@ const parseDay=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Dat
 const daysBetween=(a,b)=>Math.round((parseDay(b)-parseDay(a))/864e5);
 const ls={get(k,d){try{const v=localStorage.getItem("hub-"+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("hub-"+k,v)}catch(e){}}};
 
-const S={todos:[],lego:[],grades:[],practice:[],study:[],money:[],habits:[],workouts:[],settings:{}};
+const COLL=["todos","lego","grades","practice","study","money","habits","workouts","exams","cards","drive","theory","songs","game"];
+const S={settings:{}};COLL.forEach(c=>S[c]=[]);
 let db=null;
 function notice(m){$("notice").hidden=!m;$("noticeText").textContent=m||""}
 
@@ -354,12 +646,20 @@ function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
   window.scrollTo(0,0)}
 window.addEventListener("hashchange",route);route();
+/* ---- sub tabs inside a view ---- */
+function showSub(g,name){const btns=[...document.querySelectorAll(`.subnav[data-group="${g}"] button`)];
+  if(!btns.some(b=>b.dataset.sub===name))name=btns[0].dataset.sub;
+  btns.forEach(b=>b.setAttribute("aria-pressed",b.dataset.sub===name?"true":"false"));
+  document.querySelectorAll(`.sub[data-group="${g}"]`).forEach(el=>el.hidden=el.dataset.sub!==name);ls.set("sub-"+g,name)}
+document.querySelectorAll(".subnav").forEach(n=>{const g=n.dataset.group;n.addEventListener("click",e=>{const b=e.target.closest("button");if(b)showSub(g,b.dataset.sub)});showSub(g,ls.get("sub-"+g,""))});
+function goSub(v,g,name){location.hash=v;showSub(g,name)}
 
 /* ---- data helpers ---- */
 function add(col,data){if(!db){return Promise.resolve()}return db.collection(col).add(Object.assign({createdAt:Date.now()},data)).catch(e=>notice("Could not save: "+(e.message||e)))}
 function put(col,id,data){if(!db)return Promise.resolve();return db.doc(col+"/"+id).set(data).catch(e=>notice("Could not save: "+(e.message||e)))}
 function del(col,id){if(!db)return Promise.resolve();return db.doc(col+"/"+id).delete().catch(e=>notice("Could not delete: "+(e.message||e)))}
 const strip=o=>{const c=Object.assign({},o);delete c.id;return c};
+function download(text,name,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
 /* ---- LEGO calcs ---- */
 const profit=p=>p.status==="Sold"&&typeof p.sold==="number"&&typeof p.buy==="number"?p.sold-p.buy-(p.fees||0):null;
@@ -378,21 +678,29 @@ function stat(b,s){return `<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</sp
 
 /* ---- HOME ---- */
 function renderHome(){
-  const d=new Date(),h=d.getHours();
-  $("hello").textContent=(h<11?"Morning":h<18?"Hi":"Evening")+", Tim";
+  const d=new Date(),h=d.getHours(),nm=ls.get("name","")||"Tim";
+  $("hello").textContent=(h<5?"Late night":h<11?"Morning":h<18?"Hi":"Evening")+", "+nm;
   $("today").textContent=d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
   const n=legoNums(),abi=S.settings.abiDate,today=localDate();
   const abiTxt=abi?Math.max(0,daysBetween(today,abi))+" days":"Set date";
-  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+stat(String(n.held.length),"LEGO items held")+stat(abiTxt,"to the Abitur")+stat(streak()+" days","guitar streak");
+  const due=dueCards("").length,nextEx=S.exams.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+stat(String(n.held.length),"LEGO items held")+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"");
   const open=S.todos.filter(t=>!t.done).sort((a,b)=>a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).slice(-5);
   $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
-  const at=[];
-  n.stale.forEach(p=>at.push(`Repost on ${esc(p.platform||"Vinted")}: ${esc(p.name)} (listed ${daysBetween(p.listed,today)} days)`));
+  const at=[],L=(txt,v,g,sub)=>at.push(`<a href="#${v}" data-gv="${v}" data-gg="${g||""}" data-gs="${sub||""}" style="color:inherit;text-decoration:none;flex:1">${txt}</a>`);
+  S.exams.filter(x=>x.date>=today&&daysBetween(today,x.date)<=7).sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{const k=daysBetween(today,x.date);L(`<b>${esc(x.subject)} ${esc(x.kind)}</b> ${k===0?"today":k===1?"tomorrow":"in "+k+" days"}${x.topics?": "+esc(x.topics):""}`,"school","school","exams")});
+  if(due)L(`${due} flashcards due for review.`,"school","school","cards");
+  const st=n.stale.length;if(st)L(`${st} listing${st>1?"s":""} up for 30+ days. Repost or drop the price, starting with ${esc(n.stale.sort((a,b)=>String(a.listed).localeCompare(String(b.listed)))[0].name)}.`,"lego","lego","stats");
   ["eBay","Vinted","Kleinanzeigen"].forEach(pl=>{const a=n.yearSold.filter(p=>p.platform===pl);const r=a.reduce((t,p)=>t+(p.sold||0),0);
-    if(a.length>=24||r>=1600)at.push(`${pl}: ${a.length} sales, ${eur(r)} this year. Close to the reporting limit.`)});
-  if(!practicedToday())at.push("No guitar practice logged today.");
-  $("attn").innerHTML=at.map(x=>`<li><span>${x}</span></li>`).join("")||`<li class="muted">All clear.</li>`;
+    if(a.length>=30||r>=2000)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Past the DAC7 limit, so ${pl} reports you. Keep buy receipts.`,"lego","lego","tax");
+    else if(a.length>=24||r>=1600)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Close to the reporting limit.`,"lego","lego","tax")});
+  const miss=n.sold.filter(p=>typeof p.buy!=="number").length;if(miss)L(`${miss} sales have no buy price, so their profit is unknown.`,"lego","lego","stock");
+  const B=S.settings.budgets||{},mo=today.slice(0,7);Object.keys(B).forEach(c=>{const v=S.money.filter(m=>m.who==="me"&&m.type==="out"&&m.cat===c&&String(m.date).startsWith(mo)).reduce((t,m)=>t+m.amt,0);if(v>B[c])L(`Over your ${esc(c)} budget: ${eur(v)} of ${eur(B[c])}.`,"life","life","money")});
+  if(!practicedToday()&&h>=15)L("No guitar practice logged today.","guitar","guitar","play");
+  const lb=ls.get("lastBackup","");if(COLL.some(c=>S[c].length)&&(!lb||daysBetween(lb,today)>=14))L(lb?`Last backup was ${daysBetween(lb,today)} days ago. Export one now.`:"You haven't made a backup on this device yet.","tools","tools","set");
+  $("attn").innerHTML=at.map(x=>`<li>${x}</li>`).join("")||`<li class="muted">All clear.</li>`;
 }
+$("attn").addEventListener("click",e=>{const a=e.target.closest("[data-gv]");if(!a)return;e.preventDefault();goSub(a.dataset.gv,a.dataset.gg,a.dataset.gs)});
 $("todoForm").addEventListener("submit",e=>{e.preventDefault();const v=$("todoIn").value.trim();if(!v)return;add("todos",{text:v,done:false});$("todoIn").value=""});
 $("todoList").addEventListener("click",e=>{const t=e.target;
   if(t.dataset.t){const x=S.todos.find(q=>q.id===t.dataset.t);if(x)put("todos",x.id,Object.assign(strip(x),{done:t.checked}))}
@@ -404,58 +712,163 @@ const LF=["ref","name","status","plat","buy","ask","sold","fees","listed","date"
 function fillForm(p){editId=p?p.id:null;
   $("l_ref").value=p?.ref||"";$("l_name").value=p?.name||"";$("l_status").value=p?.status||"In stock";$("l_plat").value=p?.platform||"";
   ["buy","ask","sold","fees"].forEach(k=>$("l_"+k).value=p&&typeof p[k]==="number"?String(p[k]).replace(".",","):"");
-  $("l_listed").value=p?.listed||"";$("l_date").value=p?.date||"";
+  $("l_listed").value=p?.listed||"";$("l_date").value=p?.date||"";$("l_src").value=p?.src||"";$("l_cond").value=p?.cond||"";$("l_note").value=p?.note||"";
   $("legoFormTitle").textContent=p?"Edit item":"Add item";$("legoSave").textContent=p?"Save":"Add item";
   $("legoCancel").hidden=$("legoDel").hidden=!p;$("legoDel").textContent="Delete";$("legoDel").dataset.armed=""}
 $("legoForm").addEventListener("submit",e=>{e.preventDefault();
-  const o={ref:$("l_ref").value.trim(),name:$("l_name").value.trim(),status:$("l_status").value,platform:$("l_plat").value,listed:$("l_listed").value,date:$("l_date").value};
+  const o={ref:$("l_ref").value.trim(),name:$("l_name").value.trim(),status:$("l_status").value,platform:$("l_plat").value,listed:$("l_listed").value,date:$("l_date").value,src:$("l_src").value.trim(),cond:$("l_cond").value,note:$("l_note").value.trim()};
   if(!o.name)return;
   ["buy","ask","sold","fees"].forEach(k=>{const n=num($("l_"+k).value);if(n!=null)o[k]=n});
   if(o.status==="Sold"&&!o.date)o.date=localDate();
   if(o.status==="Listed"&&!o.listed)o.listed=localDate();
-  if(editId){const old=S.lego.find(x=>x.id===editId);put("lego",editId,Object.assign({createdAt:old?.createdAt||Date.now()},o))}else add("lego",o);
+  if(editId){const old=S.lego.find(x=>x.id===editId);put("lego",editId,Object.assign(strip(old||{}),{createdAt:old?.createdAt||Date.now()},o,...["buy","ask","sold","fees"].filter(k=>o[k]==null).map(k=>({[k]:undefined}))))}else add("lego",o);
   fillForm(null)});
 $("legoCancel").addEventListener("click",()=>fillForm(null));
 $("legoDel").addEventListener("click",()=>{const b=$("legoDel");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Tap again to delete";return}del("lego",editId);fillForm(null)});
-$("legoFilter").addEventListener("change",renderLego);
+$("legoFilter").addEventListener("change",()=>{legoLimit=60;renderLego()});$("legoPlatF").addEventListener("change",()=>{legoLimit=60;renderLego()});$("legoQ").addEventListener("input",()=>{legoLimit=60;renderLego()});
+let legoLimit=60;$("legoMore").addEventListener("click",()=>{legoLimit+=100;renderLego()});
+$("legoFeeCalc").addEventListener("click",()=>{const pr=num($("l_sold").value)??num($("l_ask").value);if(pr==null){notice("Enter the sold or listed price first.");return}notice("");
+  const f=feeOf($("l_plat").value||"Vinted",pr)+(num(S.settings.defShip)||0);$("l_fees").value=f.toFixed(2).replace(".",",")});
 $("legoRows").addEventListener("click",e=>{const id=e.target.dataset.edit;if(!id)return;fillForm(S.lego.find(x=>x.id===id));$("legoForm").scrollIntoView({block:"center"})});
+$("legoRows").addEventListener("click",e=>{const id=e.target.dataset.sell;if(!id)return;const p=S.lego.find(x=>x.id===id);if(!p)return;fillForm(p);$("l_status").value="Sold";$("l_date").value=localDate();if(p.ask!=null&&!$("l_sold").value)$("l_sold").value=String(p.ask).replace(".",",");$("legoForm").scrollIntoView({block:"center"});$("l_sold").focus()});
 
+/* ---- fees ---- */
+const FEE_DEF={eBay:{pct:0,fix:0},Vinted:{pct:0,fix:0},Kleinanzeigen:{pct:0,fix:0},Other:{pct:0,fix:0}};
+const fees=()=>Object.assign({},FEE_DEF,S.settings.fees||{});
+const feeOf=(pl,price)=>{const f=fees()[pl]||{pct:0,fix:0};return price>0?price*(f.pct||0)/100+(f.fix||0):0};
+const PLATS=["eBay","Vinted","Kleinanzeigen","Other"];
+const PCOL={eBay:"#0064d2",Vinted:"#09b1ba",Kleinanzeigen:"#8cb11a",Other:"#999999"};
+function renderFees(){
+  if(!$("fcPlat").options.length){$("fcPlat").innerHTML=PLATS.map(p=>`<option>${p}</option>`).join("");$("fcPlat").value=ls.get("fcPlat","Vinted")}
+  const F=fees();
+  if(!$("feeRules").contains(document.activeElement))$("feeRules").innerHTML=PLATS.map(p=>`<div class="f" style="margin-bottom:6px"><label>${p} fee %<input data-fee="${p}" data-k="pct" inputmode="decimal" value="${F[p].pct||""}" placeholder="0"></label><label>${p} fixed €<input data-fee="${p}" data-k="fix" inputmode="decimal" value="${F[p].fix||""}" placeholder="0"></label></div>`).join("");
+  if(document.activeElement!==$("defShip"))$("defShip").value=S.settings.defShip??"";
+  calcFees()}
+$("feeRules").addEventListener("change",e=>{const i=e.target;if(!i.dataset.fee)return;const F=JSON.parse(JSON.stringify(S.settings.fees||{}));
+  F[i.dataset.fee]=Object.assign({pct:0,fix:0},F[i.dataset.fee]);F[i.dataset.fee][i.dataset.k]=num(i.value)||0;S.settings.fees=F;put("settings","main",S.settings)});
+$("defShip").addEventListener("change",()=>{S.settings.defShip=num($("defShip").value);put("settings","main",S.settings)});
+function calcFees(){
+  const pl=$("fcPlat").value||"Vinted",price=num($("fcPrice").value)||0,buy=num($("fcBuy").value)||0,ship=num($("fcShip").value)??(num(S.settings.defShip)||0);
+  const fee=feeOf(pl,price),net=price-fee-ship,pr=net-buy,mg=price>0?pr/price*100:0,roi=buy>0?pr/buy*100:null;
+  const buyer=pl==="Vinted"?price+price*.05+.7:null;
+  $("fcOut").innerHTML=`<div class="kv"><span>Platform fee</span><b>${eur(fee)}</b></div><div class="kv"><span>Shipping you pay</span><b>${eur(ship)}</b></div><div class="kv"><span>Lands in your account</span><b>${eur(net)}</b></div><div class="kv"><span>Profit</span><b class="${pr>=0?"pos":"neg"}">${eur(pr)}</b></div><div class="kv"><span>Margin / return on cost</span><b>${mg.toFixed(0)}% / ${roi==null?"–":roi.toFixed(0)+"%"}</b></div>${buyer?`<p class="muted">The buyer sees about ${eur(buyer)} plus shipping, because Vinted adds its buyer protection fee on top.</p>`:""}`;
+  const b2=num($("fcBuy2").value)||0,want=num($("fcWant").value)||0;
+  $("fcOut2").innerHTML=PLATS.slice(0,3).map(p=>{const f=fees()[p];const need=(b2+want+ship+(f.fix||0))/(1-(f.pct||0)/100);return `<div class="kv"><span>${p}</span><b>${eur(Math.ceil(need*2)/2)}</b></div>`}).join("")+`<p class="muted">Includes ${eur(ship)} shipping you pay. Rounded up to the next 50 cents.</p>`}
+["fcPlat","fcPrice","fcBuy","fcShip","fcBuy2","fcWant"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="fcPlat")ls.set("fcPlat",$(id).value);calcFees()}));
+
+/* ---- LEGO list ---- */
 function renderLego(){
   const n=legoNums();
   $("yr").textContent=n.yr;
   const kr=n.sold.filter(p=>profit(p)!=null).reduce((t,p)=>t+p.sold,0),margin=kr>0?Math.round(n.totalProfit/kr*100)+"%":"–";
   $("legoStats").innerHTML=stat(String(n.held.length),"held, cost "+eur(n.sum(n.held,"buy")))+stat(eur(n.monthProfit),"profit this month")+stat(eur(n.revenue),n.sold.length+" sold, revenue")+stat(eur(n.totalProfit),"profit where cost is known, margin "+margin)+stat(String(n.stale.length),"listed 30+ days");
   $("dac7").innerHTML=["eBay","Vinted","Kleinanzeigen"].map(pl=>{const a=n.yearSold.filter(p=>p.platform===pl),r=a.reduce((t,p)=>t+(p.sold||0),0);
-    const pc=Math.min(100,Math.max(a.length/30,r/2000)*100);
-    return `<div><div class="row" style="justify-content:space-between"><b>${pl}</b><span class="muted">${a.length}/30 sales · ${eur(r)} / 2.000 €</span></div><div class="bar"><i style="width:${pc.toFixed(0)}%"></i></div></div>`}).join("");
-  const plats=["eBay","Vinted","Kleinanzeigen","Other"].map(pl=>{const a=n.sold.filter(p=>p.platform===pl);return {pl,c:a.length,pr:a.reduce((t,p)=>t+(profit(p)||0),0)}}).filter(x=>x.c);
-  const mx=Math.max(1,...plats.map(x=>Math.abs(x.pr)));
-  $("byPlat").innerHTML=plats.length?plats.map(x=>`<div><div class="row" style="justify-content:space-between"><b>${x.pl}</b><span class="${x.pr>=0?"pos":"neg"}">${eur(x.pr)} · ${x.c} sold</span></div><div class="bar"><i style="width:${(Math.abs(x.pr)/mx*100).toFixed(0)}%"></i></div></div>`).join(""):`<p class="muted">Mark items as sold to see this.</p>`;
-  const f=$("legoFilter").value;
-  const rows=S.lego.filter(p=>!f||p.status===f).sort((a,b)=>String(b.date||b.listed||"").localeCompare(String(a.date||a.listed||""))||(b.createdAt||0)-(a.createdAt||0));
+    const pc=Math.min(100,Math.max(a.length/30,r/2000)*100),over=a.length>=30||r>=2000;
+    return `<div><div class="row" style="justify-content:space-between"><b>${pl}${over?' <span class="pill">will be reported</span>':""}</b><span class="muted">${a.length}/30 sales · ${eur(r)} / 2.000 €</span></div><div class="bar"><i style="width:${pc.toFixed(0)}%"></i></div></div>`}).join("");
+  const yrRev=n.yearSold.reduce((t,p)=>t+(p.sold||0),0),yrPr=n.yearSold.reduce((t,p)=>t+(profit(p)||0),0),noCost=n.yearSold.filter(p=>typeof p.buy!=="number").length,bought=n.yearSold.filter(p=>typeof p.buy==="number");
+  const flips=bought.length;
+  $("taxHint").innerHTML=`<div class="kv"><span>Sales in ${n.yr}</span><b>${n.yearSold.length}</b></div><div class="kv"><span>Revenue in ${n.yr}</span><b>${eur(yrRev)}</b></div><div class="kv"><span>Known profit in ${n.yr}</span><b>${eur(yrPr)}</b></div><div class="kv"><span>Sales without a buy price</span><b>${noCost}</b></div>
+  <p class="muted">Selling your own old LEGO is a private sale and tax-free. Buying LEGO to resell it is different: profit from items you sell within a year of buying them is taxable once it reaches €1,000 a year (Freigrenze). Regular buying to resell at volume can count as a business, which needs a Gewerbe. ${flips?`You have ${flips} sales this year with a buy price, so a part of your sales counts as buying to resell.`:""} Fill in buy prices and dates so you can show the real numbers if the Finanzamt asks.</p>`;
+  // missing costs
+  const miss=n.sold.filter(p=>typeof p.buy!=="number").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  $("costCard").hidden=!miss.length;
+  if(miss.length&&!$("costRows").contains(document.activeElement)){const sh=miss.slice(0,costLimit);
+    $("costRows").innerHTML=sh.map(p=>`<tr><td>${esc(p.date||"")}</td><td>${esc(p.name)}<br><small class="muted">${esc(p.platform||"")}</small></td><td class="n">${eur(p.sold)}</td><td class="n"><input class="inl" data-cost="${esc(p.id)}" inputmode="decimal" placeholder="€"></td></tr>`).join("");
+    $("costMore").hidden=miss.length<=costLimit;$("costMore").textContent=`Show more (${miss.length-sh.length} left)`}
+  // table
+  const f=$("legoFilter").value,pf=$("legoPlatF").value,q=$("legoQ").value.trim().toLowerCase();
+  const rows=S.lego.filter(p=>(!f||p.status===f)&&(!pf||p.platform===pf)&&(!q||(p.name+" "+(p.ref||"")+" "+(p.note||"")).toLowerCase().includes(q))).sort((a,b)=>String(b.date||b.listed||"").localeCompare(String(a.date||a.listed||""))||(b.createdAt||0)-(a.createdAt||0));
   const today=localDate();
-  $("legoRows").innerHTML=rows.map(p=>{const pr=profit(p),stale=p.status==="Listed"&&p.listed&&daysBetween(p.listed,today)>=30;
+  $("legoRows").innerHTML=rows.slice(0,legoLimit).map(p=>{const pr=profit(p),stale=p.status==="Listed"&&p.listed&&daysBetween(p.listed,today)>=30;
     const ref=p.ref?`<a href="https://www.bricklink.com/v2/search.page?q=${encodeURIComponent(p.ref)}" target="_blank" rel="noopener">${esc(p.ref)}</a> · `:"";
-    return `<tr><td>${ref}${esc(p.name)}${stale?' <span class="pill">repost</span>':""}</td><td>${esc(p.status)}${p.platform?" · "+esc(p.platform):""}</td><td class="n">${eur(p.buy)}</td><td class="n">${eur(p.status==="Sold"?p.sold:p.ask)}</td><td class="n ${pr==null?"":pr>=0?"pos":"neg"}">${pr==null?"–":eur(pr)}</td><td class="n"><button class="s" data-edit="${esc(p.id)}">Edit</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">No items yet. Add your first one above.</td></tr>`;
+    return `<tr><td>${ref}${esc(p.name)}${stale?' <span class="pill">repost</span>':""}${p.note?`<br><small class="muted">${esc(p.note)}</small>`:""}</td><td>${esc(p.status)}${p.platform?" · "+esc(p.platform):""}${p.status==="Sold"&&p.date?`<br><small class="muted">${esc(p.date)}</small>`:""}</td><td class="n">${eur(p.buy)}</td><td class="n">${eur(p.status==="Sold"?p.sold:p.ask)}</td><td class="n ${pr==null?"":pr>=0?"pos":"neg"}">${pr==null?"–":eur(pr)}</td><td class="n" style="white-space:nowrap">${p.status!=="Sold"?`<button class="s" data-sell="${esc(p.id)}">Sold</button> `:""}<button class="s" data-edit="${esc(p.id)}">Edit</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">${S.lego.length?"Nothing matches.":"No items yet. Add your first one above."}</td></tr>`;
+  $("legoCount").textContent=rows.length?`${Math.min(rows.length,legoLimit)} of ${rows.length}`:"";
+  $("legoMore").hidden=rows.length<=legoLimit;
+  $("lgPick").innerHTML=`<option value="">Or pick from stock…</option>`+S.lego.filter(p=>p.status!=="Sold").map(p=>`<option value="${esc(p.id)}">${esc((p.ref?p.ref+" ":"")+p.name)}</option>`).join("");
+  renderAnalytics();renderFees();
 }
+let costLimit=15;
+$("costMore").addEventListener("click",()=>{costLimit+=30;renderLego()});
+$("costRows").addEventListener("change",e=>{const id=e.target.dataset.cost;if(!id)return;const v=num(e.target.value);if(v==null||v<0)return;const p=S.lego.find(x=>x.id===id);if(!p)return;
+  e.target.blur();put("lego",id,Object.assign(strip(p),{buy:v}))});
+$("csvBtn").addEventListener("click",()=>{
+  const cols=["ref","name","status","platform","src","cond","buy","ask","sold","fees","listed","date","note"];
+  const q=v=>{v=v==null?"":String(v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const csv=[cols.concat("profit").join(";")].concat(S.lego.map(p=>cols.map(c=>typeof p[c]==="number"?String(p[c]).replace(".",","):q(p[c])).concat(profit(p)==null?"":profit(p).toFixed(2).replace(".",",")).join(";"))).join("\n");
+  download("\ufeff"+csv,"lego-"+localDate()+".csv","text/csv")});
+
+/* ---- analytics ---- */
+const ym=d=>String(d||"").slice(0,7);
+function renderAnalytics(){
+  const sold=S.lego.filter(p=>p.status==="Sold"&&p.date&&typeof p.sold==="number");
+  if(!sold.length){$("anChart").innerHTML=`<p class="muted">Mark items as sold to see charts.</p>`;["anKeys","anTop","anSlow","anSeason","anLegend"].forEach(i=>$(i).innerHTML="");$("byPlat").innerHTML=`<p class="muted">Mark items as sold to see this.</p>`;return}
+  const r=$("anRange").value;const months=[];const end=new Date();
+  const first=sold.map(p=>ym(p.date)).sort()[0];
+  let n=r==="all"?Math.max(1,(end.getFullYear()-+first.slice(0,4))*12+end.getMonth()+1-+first.slice(5,7)+1):+r;
+  for(let i=n-1;i>=0;i--){const d=new Date(end.getFullYear(),end.getMonth()-i,1);months.push(d.getFullYear()+"-"+pad(d.getMonth()+1))}
+  const by={};sold.forEach(p=>{const k=ym(p.date),pl=PLATS.includes(p.platform)?p.platform:"Other";(by[k]=by[k]||{})[pl]=(by[k][pl]||0)+p.sold});
+  const tot=k=>Object.values(by[k]||{}).reduce((a,b)=>a+b,0);
+  const mx=Math.max(1,...months.map(tot)),W=640,H=200,bw=W/months.length;
+  let svg=`<svg viewBox="0 0 ${W} ${H+22}" role="img" aria-label="Revenue by month">`;
+  [0,.5,1].forEach(f=>{const y=H-f*H*.92;svg+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity=".12"/>`+(f?`<text x="2" y="${y-3}">${Math.round(mx*f)} €</text>`:"")});
+  months.forEach((k,i)=>{let y=H;PLATS.forEach(pl=>{const v=(by[k]||{})[pl]||0;if(!v)return;const h=v/mx*H*.92;y-=h;svg+=`<rect x="${i*bw+bw*.15}" y="${y}" width="${bw*.7}" height="${h}" fill="${PCOL[pl]}" rx="2"><title>${k} ${pl}: ${eur(v)}</title></rect>`});
+    if(months.length<=24&&(months.length<=12||i%2===0))svg+=`<text x="${i*bw+bw/2}" y="${H+15}" text-anchor="middle">${k.slice(5)}${k.endsWith("-01")?"/"+k.slice(2,4):""}</text>`});
+  $("anChart").innerHTML=svg+"</svg>";
+  $("anLegend").innerHTML=PLATS.filter(pl=>sold.some(p=>(PLATS.includes(p.platform)?p.platform:"Other")===pl)).map(pl=>`<span><i style="background:${PCOL[pl]}"></i>${pl}</span>`).join("");
+  const rev=sold.reduce((t,p)=>t+p.sold,0),withCost=sold.filter(p=>profit(p)!=null);
+  const dts=sold.filter(p=>p.listed).map(p=>daysBetween(p.listed,p.date)).filter(x=>x>=0);
+  const mon={};sold.forEach(p=>{const k=ym(p.date);mon[k]=(mon[k]||0)+p.sold});const best=Object.entries(mon).sort((a,b)=>b[1]-a[1])[0];
+  const last30=sold.filter(p=>daysBetween(p.date,localDate())<=30);
+  $("anKeys").innerHTML=`<div class="kv"><span>Average sale</span><b>${eur(rev/sold.length)}</b></div><div class="kv"><span>Median sale</span><b>${eur(median(sold.map(p=>p.sold)))}</b></div><div class="kv"><span>Average profit per sale (cost known)</span><b>${withCost.length?eur(withCost.reduce((t,p)=>t+profit(p),0)/withCost.length):"–"}</b></div><div class="kv"><span>Days from listing to sale</span><b>${dts.length?Math.round(median(dts))+" (median)":"–"}</b></div><div class="kv"><span>Last 30 days</span><b>${last30.length} sales · ${eur(last30.reduce((t,p)=>t+p.sold,0))}</b></div><div class="kv"><span>Best month</span><b>${best?best[0]+" · "+eur(best[1]):"–"}</b></div>`;
+  const plats=PLATS.map(pl=>{const a=sold.filter(p=>(PLATS.includes(p.platform)?p.platform:"Other")===pl);return {pl,c:a.length,rev:a.reduce((t,p)=>t+p.sold,0),pr:a.reduce((t,p)=>t+(profit(p)||0),0)}}).filter(x=>x.c);
+  const pm=Math.max(1,...plats.map(x=>x.rev));
+  $("byPlat").innerHTML=plats.map(x=>`<div><div class="row" style="justify-content:space-between"><b>${x.pl}</b><span class="muted">${x.c} sold · ${eur(x.rev)} · avg ${eur(x.rev/x.c)}</span></div><div class="bar"><i style="width:${(x.rev/pm*100).toFixed(0)}%;background:${PCOL[x.pl]}"></i></div>${x.pr?`<small class="muted">Known profit ${eur(x.pr)}</small>`:""}</div>`).join("");
+  $("anTop").innerHTML=sold.slice().sort((a,b)=>b.sold-a.sold).slice(0,6).map(p=>`<div class="kv"><span>${esc(p.name)}<br><small class="muted">${esc(p.date)} · ${esc(p.platform||"")}</small></span><b>${eur(p.sold)}</b></div>`).join("");
+  const slow=S.lego.filter(p=>p.status==="Listed"&&p.listed).sort((a,b)=>String(a.listed).localeCompare(String(b.listed))).slice(0,6);
+  $("anSlow").innerHTML=slow.length?slow.map(p=>`<div class="kv"><span>${esc(p.name)}<br><small class="muted">${esc(p.platform||"")} · ${eur(p.ask)}</small></span><b>${daysBetween(p.listed,localDate())} days</b></div>`).join(""):`<p class="muted">Nothing listed with a listing date.</p>`;
+  const sm=Array(12).fill(0);sold.forEach(p=>sm[+p.date.slice(5,7)-1]++);const smx=Math.max(1,...sm);
+  const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  $("anSeason").innerHTML=sm.map((c,i)=>`<div class="row" style="gap:8px;flex-wrap:nowrap"><span style="width:34px" class="muted">${MN[i]}</span><div class="bar" style="flex:1;margin:4px 0"><i style="width:${(c/smx*100).toFixed(0)}%"></i></div><span style="width:28px;text-align:right">${c}</span></div>`).join("");
+}
+function median(a){const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length?(b.length%2?b[m]:(b[m-1]+b[m])/2):0}
+$("anRange").addEventListener("change",renderAnalytics);
+
+/* ---- listing writer ---- */
+$("lgPick").addEventListener("change",()=>{const p=S.lego.find(x=>x.id===$("lgPick").value);if(!p)return;$("lgName").value=((p.ref?p.ref+" ":"")+p.name).trim();if(p.ask!=null)$("lgPrice").value=String(p.ask).replace(".",",");if(p.cond)$("lgCond").value=p.cond;if(p.note)$("lgNote").value=p.note});
+$("lgGo").addEventListener("click",async()=>{
+  const name=$("lgName").value.trim(),f=$("lgFile").files[0];if(!name&&!f){notice("Type the item or add a photo first.");return}notice("");
+  const out=$("lgOut");out.innerHTML=`<div class="result muted">Writing…</div>`;$("lgGo").disabled=true;
+  try{
+    const prompt=`You write LEGO listings for a private seller in Germany on eBay.de and Vinted. Item: ${name||"see photo"}. Condition: ${$("lgCond").value}. Price: ${$("lgPrice").value||"not set"} EUR. Extra details from the seller: ${$("lgNote").value||"none"}.
+Write in German. Be accurate and don't invent details you can't see or weren't told (no claims of completeness, original parts or instructions unless stated). Include the BrickLink/LEGO number if known. Private sale wording: "Privatverkauf, keine Garantie oder Rücknahme." Vinted descriptions are short and friendly; eBay descriptions are clear and structured with line breaks.
+Reply with ONLY one JSON object: {"ebay_title":string (max 80 chars, keyword-rich: LEGO, theme, character, number),"vinted_title":string (max 60 chars),"ebay_description":string,"vinted_description":string,"hashtags":string (5-8 Vinted hashtags),"price_tip":string (one sentence on pricing if you can judge it, else empty)}`;
+    const r=await askClaude(prompt,f||null,{search:false,max:3000});
+    const blk=(l,t)=>`<div style="margin-top:10px"><div class="row" style="justify-content:space-between"><b>${l}</b><button class="s" data-copy>Copy</button></div><div class="out">${esc(t||"")}</div></div>`;
+    out.innerHTML=`<div class="result">${blk("eBay title ("+(r.ebay_title||"").length+"/80)",r.ebay_title)}${blk("eBay description",r.ebay_description)}${blk("Vinted title",r.vinted_title)}${blk("Vinted description",(r.vinted_description||"")+(r.hashtags?"\n\n"+r.hashtags:""))}${r.price_tip?`<p class="muted">${esc(r.price_tip)}</p>`:""}</div>`;
+  }catch(e){out.innerHTML=`<div class="result">${esc("Failed: "+(e.message||e))}</div>`}
+  $("lgGo").disabled=false});
+document.addEventListener("click",e=>{if(!e.target.hasAttribute("data-copy"))return;const t=e.target.closest("div").parentElement.querySelector(".out").textContent;
+  navigator.clipboard?.writeText(t).then(()=>{e.target.textContent="Copied";setTimeout(()=>e.target.textContent="Copy",1500)},()=>notice("Copy didn't work here. Select the text instead."))});
 
 /* ---- scanner ---- */
 let scanBlob=null,sample=true;
 const apiKey=()=>ls.get("apikey","");
 function toB64(blob){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.85).split(",")[1])};img.onerror=()=>no(new Error("Could not read that photo."));img.src=URL.createObjectURL(blob)})}
-async function askClaude(prompt,blob){
-  const key=apiKey();if(!key)throw new Error("Add your Claude API key in the Tools tab first.");
-  const data=await toB64(blob);
-  const messages=[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data}},{type:"text",text:prompt}]}];
+async function askClaude(prompt,blob,opt={}){
+  const key=apiKey();if(!key)throw new Error("Add your Claude API key in Tools → Backup and settings first.");
+  const content=[{type:"text",text:prompt}];
+  if(blob)content.unshift({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await toB64(blob)}});
+  const messages=[{role:"user",content}];
+  const search=opt.search!==false;
   for(let i=0;i<4;i++){
     const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","anthropic-beta":"server-side-fallback-2026-07-01"},
-      body:JSON.stringify({model:"claude-opus-5-5",max_tokens:16000,output_config:{effort:"low"},fallbacks:"default",tools:[{type:"web_search_20260318",name:"web_search",max_uses:4}],messages})});
+      body:JSON.stringify(Object.assign({model:"claude-opus-5-5",max_tokens:opt.max||16000,output_config:{effort:"low"},fallbacks:"default",messages},search?{tools:[{type:"web_search_20260318",name:"web_search",max_uses:4}]}:{}))});
     const j=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(res.status===401?"The API key was rejected. Check it in the Tools tab.":res.status===429?"Too many scans right now. Try again in a minute.":(j.error&&j.error.message)||("Error "+res.status));
     if(j.stop_reason==="refusal")throw new Error("Claude declined this one. Try another photo.");
     if(j.stop_reason==="pause_turn"){messages.push({role:"assistant",content:j.content});continue}
     const txt=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
-    const a=txt.indexOf("{"),b=txt.lastIndexOf("}");
+    const a=txt.indexOf(opt.array?"[":"{"),b=txt.lastIndexOf(opt.array?"]":"}");
     if(a<0||b<a)throw new Error("Couldn't read the answer. Try again.");
     return JSON.parse(txt.slice(a,b+1));
   }
@@ -521,6 +934,67 @@ $("tGo").addEventListener("click",()=>{if(tInt)return;tLen=Math.max(1,Math.round
 $("tStop").addEventListener("click",()=>{if(!tInt)return;clearInterval(tInt);tInt=0;$("tGo").textContent="Start";
   const m=Math.round(tLen-(tEnd-Date.now())/6e4);if(m>=5)add("study",{subject:$("tSub").value.trim()||"General",minutes:m});$("tmr").textContent=pad(tLen)+":00"});
 
+/* ---- SCHOOL: exams ---- */
+$("exForm").addEventListener("submit",e=>{e.preventDefault();const s=$("ex_sub").value.trim(),d=$("ex_date").value;if(!s||!d)return;
+  add("exams",{subject:s,date:d,kind:$("ex_kind").value,topics:$("ex_topics").value.trim()});$("ex_topics").value=""});
+$("exRows").addEventListener("click",e=>{const id=e.target.dataset.exdel;if(!id)return;if(!e.target.dataset.armed){e.target.dataset.armed=1;e.target.textContent="Sure?";return}del("exams",id)});
+$("exRows").addEventListener("change",e=>{const id=e.target.dataset.exres;if(!id)return;const x=S.exams.find(q=>q.id===id);const v=num(e.target.value);if(!x)return;
+  if(v!=null&&(v<0||v>15)){notice("Points must be 0 to 15.");return}notice("");
+  put("exams",id,Object.assign(strip(x),{result:v==null?undefined:Math.round(v)}));
+  if(v!=null&&x.result==null&&x.kind!=="Abitur"){const sem=$("g_sem").value;add("grades",{subject:x.subject,points:Math.round(v),sem,lk:!!S.grades.find(g=>g.subject===x.subject&&g.lk)})}});
+function renderExams(){const today=localDate();
+  const E=S.exams.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const up=E.filter(x=>x.date>=today),past=E.filter(x=>x.date<today).reverse();
+  $("exRows").innerHTML=up.concat(past).map(x=>{const d=daysBetween(today,x.date);
+    return `<tr${d<0?' style="opacity:.6"':""}><td>${esc(parseDay(x.date).toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td><b>${esc(x.subject)}</b><br><small class="muted">${esc(x.kind)}</small></td><td>${esc(x.topics||"")}</td><td class="n">${d<0?"–":d===0?"today":d}</td><td class="n"><input class="inl" style="width:60px" data-exres="${esc(x.id)}" inputmode="numeric" value="${x.result??""}" placeholder="pts"></td><td class="n"><button class="s" data-exdel="${esc(x.id)}">×</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">No exams yet. Add your Klausuren to see a countdown.</td></tr>`;
+  $("examSoon").innerHTML=up.slice(0,5).map(x=>{const d=daysBetween(today,x.date);return `<li><span><b>${esc(x.subject)}</b> ${esc(x.kind)}${x.topics?`<br><small class="muted">${esc(x.topics)}</small>`:""}</span><span class="pill">${d===0?"today":d===1?"tomorrow":d+" days"}</span></li>`}).join("")||`<li class="muted">No exams planned. Add them under Exams.</li>`;
+  const subs=new Set([...S.grades.map(g=>g.subject),...S.exams.map(x=>x.subject),...S.study.map(x=>x.subject)].filter(Boolean));
+  $("subList").innerHTML=[...subs].sort().map(x=>`<option value="${esc(x)}">`).join("");
+}
+
+/* ---- SCHOOL: flashcards (Leitner boxes) ---- */
+const BOX_DAYS=[0,1,3,7,16,35];
+const dueCards=deck=>{const t=localDate();return S.cards.filter(c=>(!deck||c.deck===deck)&&(!c.due||c.due<=t))};
+let fcCur=null,fcFlipped=false;
+function nextCard(){const deck=$("fcDeck").value;const due=dueCards(deck);
+  fcCur=due.length?due.sort((a,b)=>(a.box||0)-(b.box||0)||String(a.due||"").localeCompare(String(b.due||"")))[Math.floor(Math.random()*Math.min(3,due.length))]:null;fcFlipped=false;drawCard()}
+function drawCard(){const el=$("fcCard"),deck=$("fcDeck").value,n=dueCards(deck).length,tot=S.cards.filter(c=>!deck||c.deck===deck).length;
+  $("fcInfo").textContent=`${n} due · ${tot} cards${deck?" in this deck":""}`;
+  if(!fcCur){el.textContent=tot?"All done for today. Come back tomorrow.":"No cards yet. Add some on the right.";el.classList.remove("back");$("fcBtns").hidden=true;return}
+  el.textContent=fcFlipped?fcCur.back:fcCur.front;el.classList.toggle("back",fcFlipped);$("fcBtns").hidden=!fcFlipped}
+$("fcCard").addEventListener("click",()=>{if(!fcCur)return;fcFlipped=!fcFlipped;drawCard()});
+$("fcCard").addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();$("fcCard").click()}});
+function grade(k){if(!fcCur)return;const c=fcCur;let box=c.box||0;box=k==="again"?0:k==="hard"?Math.max(1,box):Math.min(5,box+1);
+  const d=new Date();d.setDate(d.getDate()+(k==="again"?0:BOX_DAYS[box]));
+  const due=k==="again"?localDate():localDate(d);
+  fcCur=null;put("cards",c.id,Object.assign(strip(c),{box,due:k==="again"?"0":due,seen:(c.seen||0)+1}));setTimeout(nextCard,0)}
+$("fcAgain").addEventListener("click",()=>grade("again"));$("fcHard").addEventListener("click",()=>grade("hard"));$("fcGood").addEventListener("click",()=>grade("good"));
+$("fcDeck").addEventListener("change",()=>{ls.set("deck",$("fcDeck").value);nextCard()});
+$("cardForm").addEventListener("submit",e=>{e.preventDefault();const d=$("c_deck").value.trim(),f=$("c_front").value.trim(),b=$("c_back").value.trim();if(!d||!f||!b)return;
+  add("cards",{deck:d,front:f,back:b,box:0,due:""});$("c_front").value="";$("c_back").value="";$("c_front").focus()});
+$("deckOut").addEventListener("click",e=>{const d=e.target.dataset.deckdel;if(d==null)return;if(!e.target.dataset.armed){e.target.dataset.armed=1;e.target.textContent="Delete all?";return}
+  S.cards.filter(c=>c.deck===d).forEach(c=>del("cards",c.id))});
+$("aiCards").addEventListener("click",async()=>{const deck=$("ai_deck").value.trim(),notes=$("ai_notes").value.trim();
+  if(!deck||notes.length<20){$("aiMsg").textContent="Name the deck and paste some notes first.";return}
+  $("aiCards").disabled=true;$("aiMsg").textContent="Making cards…";
+  try{const r=await askClaude(`Turn these school notes into flashcards for an Abitur student in Germany. Use the same language as the notes. One fact or idea per card. Questions must be answerable from the notes; answers short (one to three lines). Include formulas with their units where relevant. Make between 5 and 25 cards depending on how much content there is.
+Reply with ONLY a JSON array: [{"front":string,"back":string}]
+
+Notes:
+${notes.slice(0,15000)}`,null,{search:false,max:6000,array:true});
+    const cards=(Array.isArray(r)?r:[]).filter(c=>c&&c.front&&c.back);
+    for(const c of cards)await add("cards",{deck,front:String(c.front),back:String(c.back),box:0,due:""});
+    $("aiMsg").textContent=`Added ${cards.length} cards to ${deck}.`;$("ai_notes").value="";
+  }catch(e){$("aiMsg").textContent="Failed: "+(e.message||e)}
+  $("aiCards").disabled=false});
+function renderCards(){const decks=[...new Set(S.cards.map(c=>c.deck))].sort();
+  const cur=ls.get("deck","");$("fcDeck").innerHTML=`<option value="">All decks</option>`+decks.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join("");
+  $("fcDeck").value=decks.includes(cur)?cur:"";
+  $("deckList").innerHTML=decks.map(d=>`<option value="${esc(d)}">`).join("");
+  $("deckOut").innerHTML=decks.length?decks.map(d=>{const a=S.cards.filter(c=>c.deck===d),k=a.filter(c=>(c.box||0)>=3).length;
+    return `<div class="kv"><span>${esc(d)}<br><small class="muted">${a.length} cards · ${dueCards(d).length} due · ${k} learned well</small></span><button class="s" data-deckdel="${esc(d)}">×</button></div>`}).join(""):`<p class="muted">No decks yet.</p>`;
+  if(!fcCur||!S.cards.find(c=>c.id===fcCur.id))nextCard();else drawCard()}
+
 /* ---- GUITAR ---- */
 let metOn=false,metNext=0,metBeat=0,metT=0;
 const bpm=()=>+$("bpm").value;
@@ -537,11 +1011,59 @@ function practicedToday(){return days().has(localDate())}
 function streak(){const d=days();let n=0;const t=new Date();if(!d.has(localDate(t)))t.setDate(t.getDate()-1);while(d.has(localDate(t))){n++;t.setDate(t.getDate()-1)}return n}
 function renderGuitar(){
   const wk=Date.now()-7*864e5,mins=S.practice.filter(p=>p.createdAt>wk).reduce((t,p)=>t+p.minutes,0);
-  $("gStats").innerHTML=stat(streak()+" days","streak")+stat(mins+" min","last 7 days");
+  const goal=S.settings.gGoal;if(document.activeElement!==$("gGoal"))$("gGoal").value=goal??"";
+  $("gStats").innerHTML=stat(streak()+" days","streak")+stat(mins+" min",goal?`of ${goal} min goal this week`:"last 7 days")+stat(String(S.songs.filter(x=>x.status==="Can play").length),"songs you can play");
   $("pList").innerHTML=S.practice.slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,8).map(p=>`<li><span>${esc(p.day)} · ${p.minutes} min${p.what?" · "+esc(p.what):""}</span><button class="s" data-pdel="${esc(p.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No sessions yet.</li>`;
 }
 $("pForm").addEventListener("submit",e=>{e.preventDefault();const m=num($("p_min").value);if(!m||m<=0)return;add("practice",{minutes:Math.round(m),what:$("p_what").value.trim(),day:localDate()});$("p_what").value=""});
 $("pList").addEventListener("click",e=>{const id=e.target.dataset.pdel;if(id)del("practice",id)});
+
+/* ---- GUITAR: chords ---- */
+const CH={C:"x32010",D:"xx0232",E:"022100",G:"320003",A:"x02220",Am:"x02210",Em:"022000",Dm:"xx0231",E7:"020100",A7:"x02020",D7:"xx0212",G7:"320001",C7:"x32310",B7:"x21202",Fmaj7:"xx3210",Cadd9:"x32033",Asus2:"x02200",Dsus4:"xx0233",F:"133211",Bm:"x24432",Fm:"133111",Bb:"x13331"};
+const OPEN=[40,45,50,55,59,64];
+function chordSvg(sh){const fr=[...sh].map(c=>c==="x"?null:+c),mxf=Math.max(...fr.filter(x=>x!=null)),base=mxf>4?Math.min(...fr.filter(x=>x>0)):1;
+  let g=`<svg viewBox="0 0 70 84" aria-hidden="true">`;const x=i=>10+i*10,y=f=>18+f*13;
+  g+=`<rect x="10" y="${base===1?16:18}" width="50" height="${base===1?3:1}" fill="currentColor"/>`;
+  for(let f=0;f<=5;f++)g+=`<line x1="10" x2="60" y1="${y(f)}" y2="${y(f)}" stroke="currentColor" stroke-opacity=".5"/>`;
+  for(let i=0;i<6;i++)g+=`<line x1="${x(i)}" x2="${x(i)}" y1="18" y2="${y(5)}" stroke="currentColor" stroke-opacity=".7"/>`;
+  if(base>1)g+=`<text x="2" y="${y(.7)}" font-size="8" fill="currentColor">${base}</text>`;
+  fr.forEach((f,i)=>{if(f==null)g+=`<text x="${x(i)}" y="12" font-size="9" text-anchor="middle" fill="currentColor">×</text>`;else if(f===0)g+=`<circle cx="${x(i)}" cy="9" r="3" fill="none" stroke="currentColor"/>`;else g+=`<circle cx="${x(i)}" cy="${y(f-base+.5)}" r="4" fill="var(--red)"/>`});
+  return g+"</svg>"}
+$("chords").innerHTML=Object.entries(CH).map(([n,sh])=>`<figure data-chord="${n}" role="button" tabindex="0" style="cursor:pointer">${chordSvg(sh)}<figcaption>${n}</figcaption></figure>`).join("");
+function strum(n){try{actx=actx||new AudioContext();actx.resume();const t0=actx.currentTime;[...CH[n]].forEach((c,i)=>{if(c==="x")return;const f=440*Math.pow(2,(OPEN[i]+ +c-69)/12),t=t0+i*.035;
+  const o=actx.createOscillator(),g=actx.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.18,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+2);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+2.1)})}catch(e){notice("Sound isn't available here.")}}
+$("chords").addEventListener("click",e=>{const f=e.target.closest("[data-chord]");if(f)strum(f.dataset.chord)});
+$("chords").addEventListener("keydown",e=>{const f=e.target.closest("[data-chord]");if(f&&(e.key==="Enter"||e.key===" ")){e.preventDefault();strum(f.dataset.chord)}});
+
+/* ---- GUITAR: chord change drill ---- */
+$("ccA").innerHTML=$("ccB").innerHTML=Object.keys(CH).map(n=>`<option>${n}</option>`).join("");
+$("ccA").value=ls.get("ccA","G");$("ccB").value=ls.get("ccB","C");
+let ccN=0,ccEnd=0,ccInt=0;
+const ccKey=()=>$("ccA").value+"-"+$("ccB").value;
+function ccShow(){const rec=(S.settings.ccRec||{})[ccKey()]||0;$("ccOut").textContent=rec?`Record for ${$("ccA").value} ↔ ${$("ccB").value}: ${rec} changes a minute.`:"No record yet for this pair. 30 a minute is a good first target."}
+["ccA","ccB"].forEach(id=>$(id).addEventListener("change",()=>{ls.set(id,$(id).value);ccShow()}));
+$("ccGo").addEventListener("click",()=>{if(ccInt)return;ccN=0;ccEnd=Date.now()+60000;$("ccHit").disabled=false;$("ccHit").textContent="+1 change (0)";beep(880,.06);
+  ccInt=setInterval(()=>{const l=Math.max(0,Math.ceil((ccEnd-Date.now())/1000));$("ccT").textContent=l;
+    if(!l){clearInterval(ccInt);ccInt=0;$("ccHit").disabled=true;beep(660,.3);const R=Object.assign({},S.settings.ccRec||{}),old=R[ccKey()]||0;
+      if(ccN>old){R[ccKey()]=ccN;S.settings.ccRec=R;put("settings","main",S.settings)}
+      $("ccOut").textContent=`${ccN} changes.${ccN>old?(old?" New record!":" First record set."):" Record is "+old+"."}`;add("practice",{minutes:1,what:`Chord changes ${$("ccA").value}↔${$("ccB").value}: ${ccN}`,day:localDate()})}},200)});
+$("ccHit").addEventListener("click",()=>{if(!ccInt)return;ccN++;$("ccHit").textContent=`+1 change (${ccN})`});
+
+/* ---- GUITAR: tap tempo + goal ---- */
+let taps=[];$("tapBtn").addEventListener("click",()=>{const t=performance.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=3){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(Math.round(60000/d))}});
+$("gGoal").addEventListener("change",()=>{S.settings.gGoal=num($("gGoal").value);put("settings","main",S.settings)});
+
+/* ---- GUITAR: songs ---- */
+const SONG_ST=["Want to learn","Learning","Can play"];
+$("sForm").addEventListener("submit",e=>{e.preventDefault();const t=$("s_title").value.trim();if(!t)return;const u=$("s_url").value.trim();
+  add("songs",{title:t,artist:$("s_artist").value.trim(),chords:$("s_chords").value.trim(),url:/^https:\/\//.test(u)?u:"",status:SONG_ST[0]});["s_title","s_artist","s_chords","s_url"].forEach(i=>$(i).value="")});
+$("songCols").addEventListener("click",e=>{const t=e.target,s=S.songs.find(x=>x.id===(t.dataset.smv||t.dataset.sdel));if(!s)return;
+  if(t.dataset.sdel){if(!t.dataset.armed){t.dataset.armed=1;t.textContent="Sure?";return}del("songs",s.id);return}
+  const i=SONG_ST.indexOf(s.status)+ +t.dataset.dir;if(i>=0&&i<3)put("songs",s.id,Object.assign(strip(s),{status:SONG_ST[i]}))});
+function renderSongs(){$("songCols").innerHTML=SONG_ST.map((st,ix)=>{const a=S.songs.filter(s=>(s.status||SONG_ST[0])===st).sort((p,q)=>p.createdAt-q.createdAt);
+  return `<div class="col"><h4>${st}<span class="muted">${a.length}</span></h4>`+(a.map(s=>`<div class="tcard"><b>${esc(s.title)}</b>${s.artist?`<p>${esc(s.artist)}</p>`:""}${s.chords?`<p>${s.chords.split(/[\s,]+/).filter(Boolean).map(c=>CH[c]?`<a href="#guitar" data-showchord="${esc(c)}">${esc(c)}</a>`:esc(c)).join(" ")}</p>`:""}${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">Tabs</a>`:""}
+    <div class="row">${ix>0?`<button class="s" data-smv="${esc(s.id)}" data-dir="-1">←</button>`:""}${ix<2?`<button class="s" data-smv="${esc(s.id)}" data-dir="1">${ix===0?"Start":"Can play"}</button>`:""}<button class="s" data-sdel="${esc(s.id)}">×</button></div></div>`).join("")||`<p class="muted">Empty</p>`)+`</div>`}).join("")}
+$("songCols").addEventListener("click",e=>{const c=e.target.dataset.showchord;if(!c)return;e.preventDefault();strum(c)});
 
 /* ---- TOOLS ---- */
 $("cRate").value=ls.get("rate","48");
@@ -584,13 +1106,56 @@ function renderMoney(){
   const mine=M.filter(m=>m.who==="me").reduce((t,m)=>t+sg(m),0),pot=M.filter(m=>m.who==="lego").reduce((t,m)=>t+sg(m),0);
   const spent=M.filter(m=>m.who==="me"&&m.type==="out"&&String(m.date).startsWith(mo));
   $("mStats").innerHTML=stat(eur(mine),"my balance")+stat(eur(spent.reduce((t,m)=>t+m.amt,0)),"I spent this month")+stat(eur(pot),"LEGO pot balance");
-  const by={};spent.forEach(m=>by[m.cat]=(by[m.cat]||0)+m.amt);const e=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
-  $("mCats").innerHTML=e.length?e.map(([c,v])=>`<div class="row" style="justify-content:space-between"><span>${esc(c)}</span><span>${eur(v)}</span></div><div class="bar"><i style="width:${(v/mx*100).toFixed(0)}%"></i></div>`).join(""):`<p class="muted">Nothing spent this month yet.</p>`;
+  renderBudget(spent);
   const sp=S.settings.split;if(document.activeElement!==$("split"))$("split").value=sp??"";
   const lp=legoNums().totalProfit;
   $("splitOut").innerHTML=sp!=null?`<div class="f">${stat(eur(lp*sp/100),"your share")}${stat(eur(lp*(100-sp)/100),"dad's share")}</div><p class="muted">Of ${eur(lp)} LEGO profit so far.</p>`:`<p class="muted">Set your share to split the LEGO profit.</p>`;
   $("mList").innerHTML=M.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.createdAt-a.createdAt).slice(0,10).map(m=>`<li><span>${esc(m.date)} · ${esc(m.cat)}${m.note?" · "+esc(m.note):""}${m.who==="lego"?" · pot":""}</span><b class="${m.type==="in"?"pos":"neg"}">${m.type==="in"?"+":"−"}${eur(m.amt)}</b><button class="s" data-mdel="${esc(m.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No entries yet.</li>`;
 }
+
+/* ---- LIFE: budget + goal ---- */
+const CATS=[...$("m_cat").options].map(o=>o.value).filter(c=>!/^(LEGO sale|Pocket money)$/.test(c));
+$("budgetIn").innerHTML=CATS.map(c=>`<label>${esc(c)}<input data-bud="${esc(c)}" inputmode="decimal" placeholder="–"></label>`).join("");
+$("budgetIn").addEventListener("change",e=>{const c=e.target.dataset.bud;if(!c)return;const B=Object.assign({},S.settings.budgets||{});const v=num(e.target.value);if(v==null||v<=0)delete B[c];else B[c]=v;S.settings.budgets=B;put("settings","main",S.settings)});
+["goalName","goalAmt"].forEach(id=>$(id).addEventListener("change",()=>{S.settings.goal={name:$("goalName").value.trim(),amt:num($("goalAmt").value)};put("settings","main",S.settings)}));
+function renderBudget(spent){const B=S.settings.budgets||{};
+  document.querySelectorAll("[data-bud]").forEach(i=>{if(document.activeElement!==i)i.value=B[i.dataset.bud]??""});
+  const by={};spent.forEach(m=>by[m.cat]=(by[m.cat]||0)+m.amt);
+  const cats=[...new Set([...Object.keys(by),...Object.keys(B)])].sort((a,b)=>(by[b]||0)-(by[a]||0));
+  const mx=Math.max(1,...cats.map(c=>Math.max(by[c]||0,B[c]||0)));
+  const d=new Date(),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),frac=d.getDate()/dim;
+  $("mCats").innerHTML=cats.length?cats.map(c=>{const v=by[c]||0,b=B[c];const over=b&&v>b,pace=b&&!over&&v>b*frac*1.15;
+    return `<div class="row" style="justify-content:space-between"><span>${esc(c)}${over?' <span class="pill">over</span>':pace?' <span class="pill">fast</span>':""}</span><span>${eur(v)}${b?` <span class="muted">/ ${eur(b)}</span>`:""}</span></div><div class="bar"><i style="width:${(Math.min(v,b||v)/mx*100).toFixed(0)}%${over?"":b?";background:var(--ok)":""}"></i></div>`}).join("")+`<p class="muted">"Fast" means you're ahead of the budget for this point in the month.</p>`:`<p class="muted">Nothing spent this month yet.</p>`;
+  const g=S.settings.goal||{};if(document.activeElement!==$("goalName"))$("goalName").value=g.name||"";if(document.activeElement!==$("goalAmt"))$("goalAmt").value=g.amt??"";
+  const mine=S.money.filter(m=>m.who==="me").reduce((t,m)=>t+(m.type==="in"?m.amt:-m.amt),0);
+  if(g.amt){const pc=Math.max(0,Math.min(100,mine/g.amt*100));
+    const last90=S.money.filter(m=>m.who==="me"&&daysBetween(m.date,localDate())<=90).reduce((t,m)=>t+(m.type==="in"?m.amt:-m.amt),0)/3;
+    const left=g.amt-mine,eta=left<=0?"Reached!":last90>0?`About ${Math.ceil(left/last90)} months at your pace of ${eur(last90)} a month.`:"Save something each month to get an estimate.";
+    $("goalOut").innerHTML=`<div class="row" style="justify-content:space-between"><b>${esc(g.name||"Goal")}</b><span>${eur(mine)} / ${eur(g.amt)}</span></div><div class="bar"><i style="width:${pc.toFixed(0)}%;background:var(--ok)"></i></div><p class="muted">${eta}</p>`}
+  else $("goalOut").innerHTML=`<p class="muted">Set a goal and a target. Progress uses your own balance from the ledger.</p>`}
+
+/* ---- LIFE: driving ---- */
+$("d_date").value=localDate();
+$("d_kind").addEventListener("change",()=>{$("d_min").value=$("d_kind").value==="Theory"?"90":"45"});
+$("dForm").addEventListener("submit",e=>{e.preventDefault();const m=num($("d_min").value);if(!m||m<=0)return;
+  const cost=num($("d_cost").value);add("drive",{date:$("d_date").value||localDate(),kind:$("d_kind").value,min:Math.round(m),cost,note:$("d_note").value.trim()});
+  if(cost)ls.set("dcost-"+$("d_kind").value,String(cost));$("d_note").value=""});
+$("d_kind").addEventListener("change",()=>{const c=ls.get("dcost-"+$("d_kind").value,"");$("d_cost").value=c});
+$("dList").addEventListener("click",e=>{const id=e.target.dataset.ddel;if(id)del("drive",id)});
+$("dtForm").addEventListener("submit",e=>{e.preventDefault();const v=num($("dt_err").value);if(v==null||v<0)return;add("theory",{err:Math.round(v),date:localDate()});$("dt_err").value=""});
+$("dtOut").addEventListener("click",e=>{const id=e.target.dataset.dtdel;if(id)del("theory",id)});
+function renderDrive(){const D=S.drive,drv=D.filter(d=>d.kind!=="Theory"&&d.kind!=="Exam");
+  const mins=drv.reduce((t,d)=>t+d.min,0),cost=D.reduce((t,d)=>t+(d.cost||0),0);
+  const th=D.filter(d=>d.kind==="Theory").length;
+  $("dStats").innerHTML=stat((mins/60).toFixed(1)+" h","behind the wheel")+stat(String(drv.length),"driving lessons")+stat(eur(cost),"spent so far")+stat(th+" / 14","theory lessons");
+  const req=[["Überland",5],["Autobahn",4],["Nacht",3]];
+  $("dReq").innerHTML=req.map(([k,n])=>{const c=Math.floor(D.filter(d=>d.kind===k).reduce((t,d)=>t+d.min,0)/45);return `<div class="row" style="justify-content:space-between"><b>${k}</b><span class="${c>=n?"pos":"muted"}">${Math.min(c,n)} / ${n}${c>=n?" ✓":""}</span></div><div class="bar"><i style="width:${Math.min(100,c/n*100).toFixed(0)}%${c>=n?";background:var(--ok)":""}"></i></div>`}).join("")+
+    `<div class="row" style="justify-content:space-between"><b>Theory</b><span class="${th>=14?"pos":"muted"}">${Math.min(th,14)} / 14</span></div><div class="bar"><i style="width:${Math.min(100,th/14*100).toFixed(0)}%"></i></div><p class="muted">Counted in 45-minute blocks. Log a 90-minute Autobahn drive as one entry and it counts twice.</p>`;
+  $("dList").innerHTML=D.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.createdAt-a.createdAt).slice(0,8).map(d=>`<li><span>${esc(d.date)} · <b>${esc(d.kind)}</b> ${d.min} min${d.cost?" · "+eur(d.cost):""}${d.note?`<br><small class="muted">${esc(d.note)}</small>`:""}</span><button class="s" data-ddel="${esc(d.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No lessons yet.</li>`;
+  const T=S.theory.slice().sort((a,b)=>b.createdAt-a.createdAt);
+  if(!T.length){$("dtOut").innerHTML="";return}
+  const last=T.slice(0,10),pass=last.filter(t=>t.err<=10).length;
+  $("dtOut").innerHTML=`<p><b>${pass} of the last ${last.length} tries passed.</b> ${pass>=8&&last.length>=10?"You look ready to book the test.":"Aim for 8 of 10 before you book."}</p><ul class="list">`+T.slice(0,6).map(t=>`<li><span>${esc(t.date)} · ${t.err} error points</span><span class="pill" style="${t.err<=10?"":"background:var(--red);color:#fff"}">${t.err<=10?"pass":"fail"}</span><button class="s" data-dtdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")+`</ul>`}
 
 /* ---- LIFE: habits + gym ---- */
 $("hForm").addEventListener("submit",e=>{e.preventDefault();const v=$("hIn").value.trim();if(!v)return;add("habits",{name:v,days:[]});$("hIn").value=""});
@@ -621,19 +1186,57 @@ $("tones").addEventListener("click",e=>{const i=e.target.dataset.tone;if(i==null
   const t=actx.currentTime,g=actx.createGain();g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+2.5);g.connect(actx.destination);
   [1,2,3].forEach((h,k)=>{const o=actx.createOscillator(),og=actx.createGain();o.type=k?"sine":"triangle";o.frequency.value=STR[i][1]*h;og.gain.value=[1,.35,.15][k];o.connect(og).connect(g);o.start(t);o.stop(t+2.6)})}catch(err){notice("Sound isn't available here.")}});
 
-/* ---- TOOLS dashboard ---- */
+/* ---- TOOLS dashboard (everything from Tim's Workbench) ---- */
 const TOOLS=[
- {n:"LEGO buy-scanner",k:"In this hub",d:"The phone version of your scanner: photo to ID, price estimate and max buy price.",go:"#lego"},
- {n:"Minifig scanner (BrickLink Minifig Lookup)",k:"Chrome extension v1.2.0",d:"Your scanner. Type a minifig number or paste a photo (Brickognize match) to see BrickLink's 6-month sales and current listings. Runs in Chrome on your PC; on your phone use the buy-scanner above.",w:"Desktop / bricklink-minifig-lookup. Files also in Tim's Workbench."},
- {n:"Vinted Repost Assistant",k:"Chrome extension v0.7.0",d:"Reposts your own Vinted listings, with you pressing publish. Use it on items the hub flags as stale.",w:"Desktop / vinted-repost-assistant"},
- {n:"Kleinanzeigen LEGO Monitor",k:"Python script",d:"Watches Kleinanzeigen for new LEGO listings.",w:"lego_monitor.py"},
- {n:"LEGO Crosslister",k:"Flask app, on hold",d:"One form posts to eBay and pre-fills Vinted. Paused after Vinted flagged the account.",w:"Runs locally"},
- {n:"Tim's Workbench",k:"Web page",d:"The older hub with install steps and files for each extension.",u:"https://claude.ai/artifact/5cxfEMn2ZwDVTjqN8wCtMq"},
- {n:"Chess trainer",k:"Web page",d:"Play chess with a coach.",u:"https://claude.ai/artifact/3sDAB7BASqz1ghvciELkbh"}];
-$("toolDash").innerHTML=TOOLS.map(t=>`<div class="card" style="background:var(--bg)"><div class="row" style="justify-content:space-between"><b>${esc(t.n)}</b><span class="pill">${esc(t.k)}</span></div><p style="margin:6px 0">${esc(t.d)}</p>${t.w?`<p class="muted" style="margin:0">Lives in: ${esc(t.w)}</p>`:""}${t.u?`<a href="${t.u}" target="_blank" rel="noopener">Open</a>`:""}${t.go?`<a href="${t.go}">Open</a>`:""}</div>`).join("");
+ {n:"BrickLink Minifig Lookup",k:"Chrome extension",v:"1.2.0",st:"Working",d:"Click the icon, type a BrickLink number such as njo0109, or paste a photo of the item (Cmd+V). The popup shows the BrickLink page with the last 6 months of sales and the current listings. Photo matching uses Brickognize.",
+  w:"Desktop / bricklink-minifig-lookup",zip:"tools/bricklink-minifig-lookup.zip",files:["frame.js","popup.html","popup.js","manifest.json","icon16.png","icon48.png","icon128.png"],dir:"tools/bricklink-minifig-lookup/",
+  steps:["Download the zip and unzip it somewhere permanent","Open chrome://extensions and turn on Developer mode","Click Load unpacked and pick the folder","Pin it from the puzzle-piece menu","After editing a file, hit the reload arrow on the extension"],
+  note:"Hides BrickLink's header and cookie banner inside the popup. Minifigure numbers only, not sets. On your phone, use the buy-scanner in the LEGO tab instead."},
+ {n:"Vinted Repost Assistant",k:"Chrome extension",v:"0.7.0",st:"Working",d:"Manual reposting for your own Vinted listings. Click Repost on an item, review the scraped data, and it deletes the original and prefills the sell form. You press publish yourself. Use it on items the hub flags as stale.",
+  w:"Desktop / vinted-repost-assistant",zip:"tools/vinted-repost-assistant.zip",files:["README.md","manifest.json","background.js","config.js","content.js","popup.html","popup.js","styles.css"],dir:"tools/vinted-repost-assistant/",
+  steps:["Download the zip and unzip it somewhere permanent","Load unpacked from chrome://extensions","Open one of your own listings and click Repost","Pick the category first so brand, size, condition and color can fill in","Check the draft and publish it yourself"],
+  note:"Human-paced on purpose. The account was flagged once by the crosslister test. Space reposts out over the day."},
+ {n:"LEGO Crosslister",k:"Flask app",v:"1",st:"On hold",d:"One form and photo upload posts live to eBay through the Sell API and opens Vinted pre-filled for manual publish. The eBay side is confirmed working. The Vinted side is paused after an unusual-activity block during testing.",
+  w:"Runs locally on your machine (Flask)",steps:["Start the Flask app on your own machine","Fill in the form and upload photos","Review the Vinted draft and publish it yourself"],note:"Resume once the Vinted block clears. Its files aren't in the hub: they're on your PC."},
+ {n:"Kleinanzeigen LEGO Monitor",k:"Python script",st:"Working",d:"Python scraper that watches Kleinanzeigen for LEGO listings.",w:"lego_monitor.py",
+  note:"Patched after Kleinanzeigen rebuilt its frontend: it now anchors on article[data-adid] and handles UTF-8 correctly. The script is on your PC."},
+ {n:"LEGO buy-scanner",k:"In this hub",st:"Working",d:"Photo to ID, price estimate and the most you should pay.",go:["lego","scan"]},
+ {n:"Listing writer",k:"In this hub",st:"New",d:"Claude writes eBay and Vinted titles and descriptions in German.",go:["lego","list"]},
+ {n:"Fee calculator",k:"In this hub",st:"New",d:"What lands in your account after fees and shipping, and what to ask for the profit you want.",go:["lego","calc"]},
+ {n:"Chess trainer",k:"Web page",st:"Working",d:"Play chess with a coach.",u:"https://claude.ai/artifact/3sDAB7BASqz1ghvciELkbh"}];
+$("toolDash").innerHTML=TOOLS.map((t,i)=>`<div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:17px">${esc(t.n)}</b><span class="pill" style="${t.st==="On hold"?"background:var(--line);color:var(--ink)":""}">${esc(t.st)}</span></div>
+ <p class="muted" style="margin:2px 0 6px">${esc(t.k)}${t.v?" · v"+esc(t.v):""}</p><p style="margin:0 0 6px">${esc(t.d)}</p>
+ ${t.w?`<p class="muted" style="margin:0">Lives in: <code>${esc(t.w)}</code></p>`:""}
+ ${t.steps?`<details class="how"><summary>How to install and use</summary><ol>${t.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>`:""}
+ ${t.files?`<details class="how"><summary>Files (${t.files.length})</summary><p class="muted" style="margin:4px 0">${t.files.map(f=>`<a href="${t.dir+f}" target="_blank" rel="noopener">${esc(f)}</a>`).join(" · ")}</p></details>`:""}
+ ${t.note?`<p class="muted" style="margin:6px 0 0">${esc(t.note)}</p>`:""}
+ <div class="row" style="margin-top:10px">${t.zip?`<a class="btnlink" href="${t.zip}" download>Download zip</a>`:""}${t.u?`<a href="${t.u}" target="_blank" rel="noopener">Open</a>`:""}${t.go?`<button class="s" data-go="${i}">Open</button>`:""}</div></div>`).join("");
+$("toolDash").addEventListener("click",e=>{const i=e.target.dataset.go;if(i==null)return;const g=TOOLS[i].go;goSub(g[0],g[0],g[1])});
+
+/* ---- TOOLS: game board ---- */
+const GCOL=["To do","Doing","Done"];
+$("gmForm").addEventListener("submit",e=>{e.preventDefault();const v=$("gmIn").value.trim();if(!v)return;add("game",{title:v,status:"To do"});$("gmIn").value=""});
+$("gmCols").addEventListener("click",e=>{const t=e.target,g=S.game.find(x=>x.id===(t.dataset.gmv||t.dataset.gdel));if(!g)return;
+  if(t.dataset.gdel){if(!t.dataset.armed){t.dataset.armed=1;t.textContent="Sure?";return}del("game",g.id);return}
+  const i=GCOL.indexOf(g.status||"To do")+ +t.dataset.dir;if(i>=0&&i<3)put("game",g.id,Object.assign(strip(g),{status:GCOL[i],moved:Date.now()}))});
+function renderGame(){$("gmCols").innerHTML=GCOL.map((c,ix)=>{const a=S.game.filter(g=>(g.status||"To do")===c).sort((p,q)=>(ix===2?(q.moved||0)-(p.moved||0):p.createdAt-q.createdAt));
+  return `<div class="col"><h4>${c}<span class="muted">${a.length}</span></h4>`+(a.slice(0,ix===2?8:99).map(g=>`<div class="tcard"><b>${esc(g.title)}</b><div class="row">${ix>0?`<button class="s" data-gmv="${esc(g.id)}" data-dir="-1">←</button>`:""}${ix<2?`<button class="s" data-gmv="${esc(g.id)}" data-dir="1">${ix===0?"Start":"Done"}</button>`:""}<button class="s" data-gdel="${esc(g.id)}">×</button></div></div>`).join("")||`<p class="muted">Empty</p>`)+`</div>`}).join("")}
+
+/* ---- TOOLS: percent ---- */
+const pcc=()=>{const a=num($("pcA").value),b=num($("pcB").value);$("pcOut").innerHTML=a&&b!=null?`<div class="kv"><span>Change</span><b>${((b-a)/a*100).toFixed(1)}%</b></div><div class="kv"><span>${esc($("pcB").value)} is</span><b>${(b/a*100).toFixed(1)}% of ${esc($("pcA").value)}</b></div><div class="kv"><span>${esc($("pcA").value)} minus 10 / 20 / 30%</span><b>${[.9,.8,.7].map(k=>(a*k).toFixed(2).replace(".",",")).join(" / ")}</b></div>`:""};
+$("pcA").addEventListener("input",pcc);$("pcB").addEventListener("input",pcc);pcc();
+
+/* ---- TOOLS: settings ---- */
+function applyTheme(){const t=ls.get("theme","");if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+  const dark=t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name=theme-color]').content=dark?"#121212":"#d01012"}
+$("themeSel").value=ls.get("theme","");applyTheme();
+$("themeSel").addEventListener("change",()=>{ls.set("theme",$("themeSel").value);applyTheme()});
+$("nameIn").value=ls.get("name","");$("nameIn").addEventListener("change",()=>{ls.set("name",$("nameIn").value.trim());renderHome()});
 
 /* ---- render all ---- */
-function renderAll(){renderHome();renderLego();renderSchool();renderAbi();renderGuitar();renderMoney();renderHabits();renderGym()}
+const R={home:renderHome,lego:renderLego,school:()=>{renderSchool();renderAbi();renderExams();renderCards()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
+function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
+let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
 
 /* ---- local store (same API shape as before) ---- */
@@ -654,19 +1257,26 @@ db={
     onSnapshot:f=>{const run=()=>f(snapOf(c,id));(subs[c]=subs[c]||[]).push(run);run()}}}
 };
 $("sync").textContent="";
-["todos","lego","grades","practice","study","money","habits","workouts"].forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll()}));
-db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};renderAll()});
+COLL.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));soon()}));
+db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};soon()});
 
 /* ---- backup ---- */
-$("bkExport").addEventListener("click",()=>{
-  const blob=new Blob([JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA})],{type:"application/json"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tims-hub-backup-"+localDate()+".json";document.body.appendChild(a);a.click();a.remove();
-  $("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."});
+const bkText=()=>JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA});
+const bkName=()=>"tims-hub-backup-"+localDate()+".json";
+function bkDone(){ls.set("lastBackup",localDate());showBk()}
+function showBk(){const l=ls.get("lastBackup","");$("bkLast").textContent=l?`Last backup from this device: ${l} (${daysBetween(l,localDate())} days ago).`:"No backup made from this device yet.";
+  let n=0;Object.values(DATA).forEach(c=>n+=Object.keys(c||{}).length);let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||"").length/1024)}catch(e){}
+  $("storeInfo").textContent=`${n} items saved on this device, ${kb} KB.`}
+$("bkExport").addEventListener("click",()=>{download(bkText(),bkName(),"application/json");bkDone();$("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."});
+$("bkShare").addEventListener("click",async()=>{const f=new File([bkText()],bkName(),{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"Tim's Hub backup"});bkDone();$("bkMsg").textContent="Shared. AirDrop it to your other device and import it there."}catch(e){if(e.name!=="AbortError")$("bkMsg").textContent="Sharing failed. Use Export instead."}}
+  else $("bkMsg").textContent="This browser can't share files. Use Export instead."});
+showBk();
 $("bkImport").addEventListener("change",async()=>{
   const f=$("bkImport").files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
     Object.keys(d).forEach(c=>{if(typeof d[c]!=="object"||!d[c])return;DATA[c]=DATA[c]||{};Object.keys(d[c]).forEach(id=>{DATA[c][id]=d[c][id];n++})});
-    persist();Object.keys(subs).forEach(emit);$("bkMsg").textContent="Imported "+n+" items. Existing items were kept."}
+    persist();Object.keys(subs).forEach(emit);showBk();$("bkMsg").textContent="Imported "+n+" items. Existing items were kept."}
   catch(e){$("bkMsg").textContent="That file isn't a hub backup."}
   $("bkImport").value=""});
 $("apiKey").value=apiKey();
