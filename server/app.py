@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""Tim's Hub on its own server.
+
+Serves the hub under /hub/ and keeps its data in SQLite. It has no login of its own: for every visitor it asks
+BrickRadar, which runs next to it, who the login cookie belongs to. The owner gets the whole hub, everyone else
+gets crew.html and the timetable. That is checked here for every request, not just hidden in the page.
+"""
+import hashlib
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from contextlib import closing
+from datetime import datetime, timezone
+from functools import wraps
+from pathlib import Path
+
+from flask import Flask, Response, abort, g, jsonify, redirect, request, send_from_directory
+
+SITE = Path(__file__).resolve().parent.parent
+DATA = Path(os.environ.get("HUB_DATA", SITE / ".hub-data"))
+AUTH_URL = os.environ.get("HUB_AUTH_URL", "http://127.0.0.1:8765/auth/check")
+SCANNER = os.environ.get("HUB_SCANNER", "/scan")
+OWNER_NAME = os.environ.get("HUB_OWNER_NAME", "Tim")
+BUFFER_URL = os.environ.get("HUB_BUFFER_URL", "https://api.buffer.com")
+PORT = int(os.environ.get("HUB_PORT", "8770"))
+KEEP_BACKUPS = 30
+PLATFORMS = {"youtube", "tiktok", "instagram"}
+# The same list as TIMES in shorts.js, Monday to Sunday.
+TIMES = [["17:00", "20:00"], ["18:00", "21:00"], ["18:00", "21:00"], ["18:00", "21:00"],
+         ["16:00", "19:00"], ["11:00", "19:00"], ["17:00", "20:00"]]
+
+app = Flask(__name__, static_folder=None)
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+
+
+# ---------------------------------------------------------------- database
+
+SCHEMA = """
+create table if not exists meta (k text primary key, v text not null);
+-- The owner's private hub: one row per item. A deleted item stays as a row with data null, so other devices hear of it.
+create table if not exists docs (coll text not null, id text not null, data text, rev integer not null, primary key (coll, id));
+create index if not exists docs_rev on docs (rev);
+create table if not exists people (id text primary key, name text not null, owner integer not null);
+-- Everyone posts to the same channels, so one exact time can only be booked once.
+create table if not exists slots (id text primary key, owner text not null, starts_at integer not null unique,
+  title text not null, platforms text not null, done integer not null default 0);
+create table if not exists buffer_posts (id text primary key, service text not null, due_at integer not null,
+  status text not null, body text not null);
+"""
+
+
+def connect():
+    db = sqlite3.connect(DATA / "hub.db", timeout=15, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("pragma busy_timeout=15000")
+    return db
+
+
+def db():
+    if "db" not in g:
+        g.db = connect()
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_):
+    if "db" in g:
+        g.pop("db").close()
+
+
+class Write:
+    """with Write(): everything inside is saved together or not at all."""
+    def __enter__(self):
+        db().execute("begin immediate")
+        return db()
+
+    def __exit__(self, kind, *_):
+        db().execute("rollback" if kind else "commit")
+
+
+def meta(k, default=None):
+    row = db().execute("select v from meta where k=?", (k,)).fetchone()
+    return json.loads(row["v"]) if row else default
+
+
+def set_meta(k, v):
+    db().execute("insert into meta values (?,?) on conflict (k) do update set v=excluded.v", (k, json.dumps(v)))
+
+
+def init():
+    DATA.mkdir(parents=True, exist_ok=True)
+    with closing(connect()) as d:
+        d.execute("pragma journal_mode=wal")
+        d.executescript(SCHEMA)
+        # Tells devices that this is still the same database. If the server is ever set up from nothing, the value
+        # changes and each device sends its own copy again instead of mistaking the empty database for deletions.
+        d.execute("insert or ignore into meta values ('epoch', ?)", (json.dumps(secrets.token_hex(8)),))
+
+
+# ---------------------------------------------------------------- who is asking
+
+_seen = {}                      # cookie hash -> (time, user). Saves asking BrickRadar for every file of one page.
+_seen_lock = threading.Lock()
+
+
+def ask_login():
+    """The visitor as BrickRadar knows them, or None."""
+    cookie = request.headers.get("Cookie", "")
+    if not cookie:
+        return None
+    key, now = hashlib.sha256(cookie.encode()).hexdigest(), time.time()
+    with _seen_lock:
+        t, user = _seen.get(key, (0, None))
+    if now - t < 10:
+        return user
+    try:
+        req = urllib.request.Request(AUTH_URL, headers={
+            "Cookie": cookie, "X-Forwarded-Proto": request.headers.get("X-Forwarded-Proto", "http")})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            user = json.load(r)
+            user = {"id": str(user["id"]), "owner": user["owner"] is True,
+                    "name": OWNER_NAME if user["owner"] is True else str(user["name"])[:40]}
+            g.renew = r.headers.get_all("Set-Cookie") or []
+    except urllib.error.HTTPError as x:
+        if x.code not in (401, 403):
+            abort(503)
+        user = None
+    except (OSError, ValueError, KeyError, TypeError):
+        abort(503)
+    with _seen_lock:
+        if len(_seen) > 500:
+            _seen.clear()
+        _seen[key] = (now, user)
+    if user:
+        row = db().execute("select name, owner from people where id=?", (user["id"],)).fetchone()
+        if not row or (row["name"], bool(row["owner"])) != (user["name"], user["owner"]):
+            db().execute("insert into people values (?,?,?) on conflict (id) do update set name=excluded.name, owner=excluded.owner",
+                         (user["id"], user["name"], int(user["owner"])))
+    return user
+
+
+def signed_in(f):
+    @wraps(f)
+    def wrap(*a, **k):
+        g.user = ask_login()
+        if not g.user:
+            return jsonify(error="Log in first."), 401
+        return f(*a, **k)
+    return wrap
+
+
+def owner_only(f):
+    @wraps(f)
+    @signed_in
+    def wrap(*a, **k):
+        if not g.user["owner"]:
+            return jsonify(error="Only the owner can do this."), 403
+        return f(*a, **k)
+    return wrap
+
+
+@app.before_request
+def same_site_only():
+    """Another website must not be able to change anything with a logged-in visitor's cookie."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    site, origin = request.headers.get("Sec-Fetch-Site"), request.headers.get("Origin")
+    if (site and site != "same-origin") or (origin and origin.split("://")[-1] != request.host) or not request.is_json:
+        abort(403)
+
+
+@app.after_request
+def headers(resp):
+    h = resp.headers
+    h["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    h["X-Frame-Options"] = "DENY"
+    h["X-Content-Type-Options"] = "nosniff"
+    h["Referrer-Policy"] = "same-origin"
+    h["X-Robots-Tag"] = "noindex, nofollow"
+    h.setdefault("Cache-Control", "no-cache")
+    if request.headers.get("X-Forwarded-Proto") == "https":
+        h["Strict-Transport-Security"] = "max-age=31536000"
+    for c in g.get("renew", []):
+        h.add("Set-Cookie", c)
+    return resp
+
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+@app.errorhandler(413)
+@app.errorhandler(503)
+def plain_error(x):
+    text = {503: "The login service isn't answering. Try again in a minute.", 413: "That's too much at once."}.get(x.code, x.name)
+    if request.path.startswith("/hub/api/"):
+        return jsonify(error=x.description if x.code == 400 else text), x.code
+    return text, x.code, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+# ---------------------------------------------------------------- pages
+
+@app.get("/hub/")
+@app.get("/hub/index.html")
+@app.get("/hub/crew.html")
+def home():
+    user = ask_login()
+    if not user:
+        return redirect("/login")
+    crew = not user["owner"] or request.path.endswith("crew.html")
+    return send_from_directory(SITE, "crew.html" if crew else "index.html", max_age=0)
+
+
+@app.get("/hub/server.js")
+def server_js():
+    """Replaces the empty server.js from the repo. Tells the page that it runs here and who is looking."""
+    user = ask_login()
+    info = {"me": user, "scanner": SCANNER}
+    text = json.dumps(info).replace("<", "\\u003c")
+    return Response("window.HUB_SERVER=" + text + ";", mimetype="text/javascript", headers={"Cache-Control": "private, no-cache"})
+
+
+@app.get("/hub/<path:name>")
+def files(name):
+    """Page files. They are public in the repo anyway, so they need no login."""
+    if not re.fullmatch(r"[a-z0-9-]+\.(js|css|png|json)|tools/[A-Za-z0-9._/-]+", name) or "/." in name or ".." in name:
+        abort(404)
+    return send_from_directory(SITE, name, max_age=0)
+
+
+# ---------------------------------------------------------------- the owner's private data
+
+NAME = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
+
+
+def body(kind):
+    j = request.get_json(silent=True)
+    if not isinstance(j, kind):
+        abort(400, "That request can't be read.")
+    return j
+
+
+@app.get("/hub/api/data")
+@owner_only
+def get_data():
+    since = request.args.get("since", 0, type=int)
+    epoch = meta("epoch")
+    if request.args.get("epoch") != epoch:
+        since = 0
+    rows = db().execute("select coll, id, data, rev from docs where rev>? order by rev", (since,)).fetchall()
+    return jsonify(epoch=epoch, rev=max([since] + [r["rev"] for r in rows]),
+                   docs=[[r["coll"], r["id"], None if r["data"] is None else json.loads(r["data"])] for r in rows])
+
+
+@app.post("/hub/api/data")
+@owner_only
+def put_data():
+    j = body(dict)
+    if j.get("epoch") != meta("epoch"):
+        return jsonify(error="The server was set up again. Reload."), 409
+    changes = j.get("changes")
+    if not isinstance(changes, list):
+        abort(400, "That request can't be read.")
+    for c in changes:
+        if not (isinstance(c, list) and len(c) == 3 and all(isinstance(x, str) and NAME.fullmatch(x) for x in c[:2])
+                and (c[2] is None or isinstance(c[2], dict))):
+            abort(400, "One of the items can't be saved.")
+    with Write() as d:
+        rev = d.execute("select coalesce(max(rev),0) from docs").fetchone()[0]
+        for coll, id_, data in changes:
+            rev += 1
+            d.execute("insert into docs values (?,?,?,?) on conflict (coll,id) do update set data=excluded.data, rev=excluded.rev",
+                      (coll, id_, None if data is None else json.dumps(data, ensure_ascii=False), rev))
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- the shared timetable
+
+def iso(ms):
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def to_ms(text):
+    try:
+        t = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+        if t.tzinfo is None or not 2020 <= t.year <= 2100:
+            raise ValueError
+        return int(t.timestamp()) * 1000
+    except (ValueError, OverflowError):
+        abort(400, "That isn't a time.")
+
+
+def slot_row(s):
+    return {"id": s["id"], "owner": s["owner"], "starts_at": iso(s["starts_at"]), "title": s["title"],
+            "platforms": json.loads(s["platforms"]), "done": bool(s["done"])}
+
+
+def clean_slot(s):
+    if not isinstance(s, dict):
+        abort(400, "That request can't be read.")
+    title, plats = s.get("title", ""), s.get("platforms", [])
+    if not isinstance(title, str) or not isinstance(plats, list) or not all(isinstance(p, str) for p in plats) or set(plats) - PLATFORMS:
+        abort(400, "That post can't be saved.")
+    return to_ms(s.get("starts_at")), title.strip()[:200], json.dumps(sorted(set(plats)))
+
+
+@app.get("/hub/api/timetable")
+@signed_in
+def timetable():
+    since = (time.time() - 60 * 86400) * 1000
+    return jsonify(
+        me=g.user["id"],
+        members=[{"user_id": p["id"], "name": p["name"], "role": "owner" if p["owner"] else "friend"}
+                 for p in db().execute("select * from people order by owner desc, name")],
+        slots=[slot_row(s) for s in db().execute("select * from slots where starts_at>=? order by starts_at", (since,))],
+        buffer=[{"id": b["id"], "service": b["service"], "due_at": iso(b["due_at"]), "status": b["status"], "body": b["body"]}
+                for b in db().execute("select * from buffer_posts where due_at>=? order by due_at", (since,))],
+        times=meta("times", TIMES), gap=meta("gap", 2),
+        bufferOn=bool(meta("buffer_key")) if g.user["owner"] else None)
+
+
+@app.post("/hub/api/slots")
+@signed_in
+def add_slots():
+    rows = [clean_slot(s) for s in body(list)]
+    if not 1 <= len(rows) <= 60:
+        abort(400, "Add between 1 and 60 posts at once.")
+    try:
+        with Write() as d:
+            for t, title, plats in rows:
+                d.execute("insert into slots values (?,?,?,?,?,0)", (secrets.token_hex(8), g.user["id"], t, title, plats))
+    except sqlite3.IntegrityError:
+        return jsonify(error="That time is taken."), 409
+    return jsonify(ok=True)
+
+
+@app.route("/hub/api/slots/<sid>", methods=["PATCH", "DELETE"])
+@signed_in
+def change_slot(sid):
+    """Only your own posts, for the owner too."""
+    mine = (sid, g.user["id"])
+    if request.method == "DELETE":
+        n = db().execute("delete from slots where id=? and owner=?", mine).rowcount
+    else:
+        done = body(dict).get("done")
+        if not isinstance(done, bool):
+            abort(400, "That request can't be read.")
+        n = db().execute("update slots set done=? where id=? and owner=?", (int(done), *mine)).rowcount
+    return jsonify(ok=True) if n else (jsonify(error="That post isn't yours to change, or it's already gone."), 404)
+
+
+@app.put("/hub/api/times")
+@signed_in
+def put_times():
+    j = body(dict)
+    times, gap = j.get("times"), j.get("gap")
+    if not (isinstance(times, list) and len(times) == 7 and all(
+            isinstance(d, list) and len(d) <= 12 and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in d)
+            for d in times) and isinstance(gap, (int, float)) and not isinstance(gap, bool) and .25 <= gap <= 24):
+        abort(400, "Those times can't be saved.")
+    with Write():
+        set_meta("times", times)
+        set_meta("gap", gap)
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- Buffer, reading only
+
+def buffer(key, query):
+    req = urllib.request.Request(BUFFER_URL, json.dumps({"query": query}).encode(), {
+        "Content-Type": "application/json", "Authorization": "Bearer " + key, "User-Agent": "tims-hub"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            j = json.load(r)
+    except urllib.error.HTTPError as x:
+        raise RuntimeError("Buffer didn't accept the key." if x.code in (401, 403) else f"Buffer answered {x.code}.") from None
+    except (OSError, ValueError):
+        raise RuntimeError("Buffer isn't answering.") from None
+    if j.get("errors"):
+        raise RuntimeError("Buffer: " + str(j["errors"][0].get("message"))[:200])
+    return j["data"]
+
+
+def read_buffer(key):
+    rows = []
+    for org in buffer(key, "query { account { organizations { id } } }")["account"]["organizations"]:
+        for status in ("scheduled", "sent"):
+            data = buffer(key, "query { posts(first: 50, input: { organizationId: %s, sort: [{ field: dueAt, direction: desc }], "
+                               "filter: { status: [%s] } }) { edges { node { id text dueAt status channelService } } } }"
+                          % (json.dumps(org["id"]), status))
+            for n in (x["node"] for x in data["posts"]["edges"]):
+                if n["dueAt"]:
+                    t = int(datetime.fromisoformat(n["dueAt"].replace("Z", "+00:00")).timestamp() * 1000)
+                    rows.append((n["id"], n["channelService"], t, n["status"], (n["text"] or "")[:300]))
+    return rows
+
+
+@app.post("/hub/api/buffer/sync")
+@signed_in
+def sync_buffer():
+    key = meta("buffer_key")
+    if not key:
+        return jsonify(error="Buffer isn't connected yet."), 503
+    if time.time() - meta("buffer_at", 0) < 60:         # Buffer allows 150 requests in 15 minutes, one sync takes 3
+        return jsonify(ok=True)
+    set_meta("buffer_at", time.time())
+    try:
+        rows = read_buffer(key)
+    except (RuntimeError, KeyError, TypeError, ValueError) as x:
+        return jsonify(error=str(x) if isinstance(x, RuntimeError) else "Buffer's answer has changed, so it can't be read."), 502
+    with Write() as d:
+        d.execute("delete from buffer_posts")
+        d.executemany("insert or replace into buffer_posts values (?,?,?,?,?)", rows)
+    return jsonify(ok=True)
+
+
+@app.put("/hub/api/buffer/key")
+@owner_only
+def buffer_key():
+    """Kept on the server. No page and no backup file ever gets it back."""
+    key = body(dict).get("key")
+    if not isinstance(key, str) or len(key) > 500 or re.search(r"\s", key.strip()):
+        abort(400, "That isn't a Buffer key.")
+    with Write() as d:
+        if key.strip():
+            set_meta("buffer_key", key.strip())
+        else:
+            d.execute("delete from meta where k='buffer_key'")
+            d.execute("delete from buffer_posts")
+        set_meta("buffer_at", 0)
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- backups
+
+@app.get("/hub/api/backup")
+@owner_only
+def backup_timetable():
+    """The shared part of a backup file. The page adds the private part, which it has anyway."""
+    return jsonify(slots=[slot_row(s) for s in db().execute("select * from slots order by starts_at")],
+                   times=meta("times", TIMES), gap=meta("gap", 2))
+
+
+@app.post("/hub/api/restore")
+@owner_only
+def restore_timetable():
+    """Adds posts that are missing. Times already booked stay as they are."""
+    slots, n = body(dict).get("slots"), 0
+    if not isinstance(slots, list) or len(slots) > 5000:
+        abort(400, "That backup can't be read.")
+    rows = [(*clean_slot(s), str(s.get("owner"))[:80], s.get("done") is True) for s in slots]
+    with Write() as d:
+        for t, title, plats, who, done in rows:
+            n += d.execute("insert or ignore into slots values (?,?,?,?,?,?)",
+                           (secrets.token_hex(8), who, t, title, plats, int(done))).rowcount
+    return jsonify(added=n)
+
+
+def write_backup():
+    """One file a day, called by the timer from setup.sh."""
+    folder = DATA / "backups"
+    folder.mkdir(exist_ok=True)
+    out, tmp = folder / time.strftime("hub-%Y-%m-%d.db"), folder / "new.tmp"
+    tmp.unlink(missing_ok=True)
+    with closing(connect()) as src, closing(sqlite3.connect(tmp)) as dst:
+        src.backup(dst)
+        dst.execute("delete from meta where k='buffer_key'")
+        dst.commit()
+        dst.execute("vacuum")
+        if dst.execute("pragma integrity_check").fetchone()[0] != "ok":
+            raise SystemExit("The backup is damaged, so the old ones stay.")
+    tmp.replace(out)
+    for old in sorted(folder.glob("hub-*.db"))[:-KEEP_BACKUPS]:
+        old.unlink()
+    print("saved", out)
+
+
+init()
+
+if __name__ == "__main__":
+    if "backup" in sys.argv:
+        write_backup()
+    else:
+        from waitress import serve
+        serve(app, host="127.0.0.1", port=PORT, threads=8, ident=None)

@@ -13,109 +13,12 @@
 <title>Tim's Hub</title>
 <meta name="claude:search" content="A personal all-in-one dashboard app with sections for home, a LEGO resale stock and profit tracker with a photo buy-scanner, school grades and a study timer, guitar practice with a metronome, and small everyday tools. It looks like a bold red and yellow app with a tab bar, similar to a personal start page or life dashboard.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
-<style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#121212);--card:light-dark(#f4f4f2,#1d1d1d);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#555555,#b0b0b0);
---line:light-dark(#dddddd,#333333);--red:light-dark(#d01012,#ff4a4c);--yel:#ffd500;--yink:#111111;--ok:light-dark(#127a3a,#5fd38a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
-h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
-h2{font-size:34px}h3{font-size:20px;margin-bottom:10px}
-.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
-header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top,0)}
-header .wrap{display:flex;align-items:center;gap:12px;padding-block:14px;flex-wrap:wrap}
-header h1{font-size:26px;margin-right:auto}
-.studs{width:30px;height:30px;background:var(--yel);border-radius:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px}
-.studs i{background:#e6c000;border-radius:50%}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom,0)}
-nav a{flex:1;max-width:160px;text-align:center;padding:12px 2px;color:var(--soft);text-decoration:none;font-weight:600;font-size:14px;border-top:3px solid transparent;min-height:52px}
-nav a[aria-current=page]{color:var(--ink);border-top-color:var(--red)}
-@media(min-width:900px){nav{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line)}body{padding-bottom:40px}nav a{border-top:0;border-bottom:3px solid transparent}nav a[aria-current=page]{border-bottom-color:var(--red)}}
-section{padding:22px 0}
-.hero{background:var(--yel);color:var(--yink);padding:26px 0}
-.hero h2{font-size:clamp(32px,6vw,52px)}
-.hero p{margin:6px 0 0;font-size:17px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
-.stat{background:#fff;color:#111;border-radius:10px;padding:12px 14px}
-.stat b{display:block;font:700 28px/1.1 "Space Grotesk",sans-serif}
-.stat span{font-size:13.5px;color:#444}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
-.card{background:var(--card);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
-label{font-size:13.5px;font-weight:600;color:var(--soft);display:grid;gap:3px}
-.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button.p{background:var(--red);border-color:var(--red);color:#fff}
-button.s{min-height:36px;padding:0 10px;font-size:14px}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-ul.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-ul.list li{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 10px}
-ul.list li span{flex:1;overflow-wrap:anywhere}
-ul.list li.done span{text-decoration:line-through;color:var(--soft)}
-a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
-.muted{color:var(--soft);font-size:14px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:14.5px}
-th{font-size:13px;color:var(--soft)}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.pos{color:var(--ok)}.neg{color:var(--red)}
-.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 10px}
-.bar i{display:block;height:100%;background:var(--red)}
-.big{font:700 56px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
-.note{background:var(--yel);color:#111;padding:10px 14px;border-radius:8px;margin:12px 0}
-.scan img{max-height:220px;border-radius:8px;margin-top:8px}
-.result{margin-top:12px;background:var(--bg);border-radius:8px;padding:12px}
-.links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration-color:var(--red)}
-.links small{display:block;font-weight:400;color:var(--soft)}
-.btnlink{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;background:var(--red);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
-#toast[hidden]{display:none}
-#srch{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);padding-top:env(safe-area-inset-top,0);overflow:auto}
-#srchOut li{cursor:pointer}
-.fret svg text{font-size:10px;font-family:Inter,sans-serif}
-#toast button{background:transparent;color:var(--yel);border-color:transparent}
-@media(min-width:900px){#toast{bottom:24px}}
-.pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--yel);color:#111;white-space:nowrap}
-.subnav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px;scrollbar-width:none}
-.subnav::-webkit-scrollbar{display:none}
-.subnav button{flex-shrink:0;border-radius:99px;min-height:38px;white-space:nowrap;font-size:14px}
-.subnav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.sub[hidden]{display:none!important}
-.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-@media(max-width:700px){.cols{grid-template-columns:1fr}}
-.col{background:var(--bg);border-radius:10px;padding:10px;display:grid;gap:8px;align-content:start}
-.col h4{margin:0;font:700 15px "Space Grotesk",sans-serif;text-transform:uppercase;letter-spacing:.05em;display:flex;justify-content:space-between}
-.tcard{background:var(--card);border-radius:8px;padding:8px 10px;display:grid;gap:6px}
-.tcard p{margin:0;font-size:14px;color:var(--soft);white-space:pre-wrap}
-.flash{background:var(--bg);border-radius:12px;padding:22px 16px;min-height:150px;display:grid;place-items:center;text-align:center;font-size:20px;cursor:pointer;white-space:pre-wrap;border:2px solid var(--line)}
-.flash.back{border-color:var(--red)}
-.chords{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
-.chords figure{margin:0;background:var(--bg);border-radius:8px;padding:6px;text-align:center}
-.chords figcaption{font-weight:700;font-family:"Space Grotesk",sans-serif}
-.chords svg{width:100%;height:auto;color:var(--ink)}
-.chart svg{width:100%;height:auto;display:block}
-.chart text{fill:var(--soft);font-size:11px;font-family:Inter,sans-serif}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:6px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
-.out{background:var(--bg);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:14.5px;margin-top:6px}
-textarea{min-height:90px;resize:vertical}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14.5px}
-.kv:last-child{border-bottom:0}
-.kv b{font-variant-numeric:tabular-nums}
-details.how summary{cursor:pointer;font-weight:600;margin-top:6px}
-details.how ol{margin:6px 0 0;padding-left:20px}
-input.inl{min-height:36px;padding:4px 8px;width:90px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="hub.css">
 </head>
 <body>
 <header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Tim's Hub</h1><button id="srchBtn" aria-label="Search" style="background:transparent;border-color:rgba(255,255,255,.5);color:#fff">Search</button><span id="sync" class="muted" style="color:#fff">Connecting…</span></div></header>
 <nav id="nav">
-<a href="#home">Home</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
+<a href="#home">Home</a><a href="#shorts">Shorts</a><a href="#bricks">Bricks</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
 </nav>
 <div id="srch" hidden role="dialog" aria-label="Search"><div class="wrap"><div class="card" style="margin-top:12px"><div class="row"><input id="srchIn" type="search" placeholder="Search LEGO, cards, songs, to-dos, exams…" style="flex:1" autocomplete="off"><button id="srchX">Close</button></div><ul class="list" id="srchOut" style="margin-top:10px"></ul></div></div></div>
 <div id="toast" role="status" hidden><span id="toastMsg"></span><button class="s" id="toastUndo">Undo</button></div>
@@ -160,6 +63,10 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
     </div>
   </section>
 </div>
+
+<!-- SHORTS and BRICKS: drawn by shorts.js and bricks.js, shared with crew.html -->
+<div id="v-shorts" class="view" hidden><section class="wrap" id="shortsApp"></section></div>
+<div id="v-bricks" class="view" hidden><section class="wrap" id="bricksApp"></section></div>
 
 <!-- LEGO -->
 <div id="v-lego" class="view" hidden>
@@ -680,7 +587,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
       <div class="grid" style="margin-top:10px">
         <div class="card">
           <h3>Backup</h3>
-          <p class="muted">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over. Importing merges: nothing on that device is deleted.</p>
+          <p class="muted" id="bkHow">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over. Importing merges: nothing on that device is deleted.</p>
           <div class="row"><button class="p" id="bkExport">Export backup</button><button id="bkShare">Share…</button></div>
           <label style="margin-top:10px">Import a backup file<input type="file" id="bkImport" accept=".json,application/json"></label>
           <p class="muted" id="bkMsg"></p>
@@ -704,6 +611,10 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
 </div>
 </main>
 
+<script src="server.js"></script>
+<script src="sync.js"></script>
+<script src="shorts.js"></script>
+<script src="bricks.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -723,7 +634,7 @@ let db=null;
 function notice(m){$("notice").hidden=!m;$("noticeText").textContent=m||""}
 
 /* ---- routing ---- */
-const VIEWS=["home","lego","school","life","guitar","tools"];
+const VIEWS=["home","shorts","bricks","lego","school","life","guitar","tools"];
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
   VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
@@ -1291,7 +1202,7 @@ const TOOLS=[
  {n:"BrickLink Minifig Lookup",k:"Chrome extension",v:"1.2.0",st:"Working",d:"Click the icon, type a BrickLink number such as njo0109, or paste a photo of the item (Cmd+V). The popup shows the BrickLink page with the last 6 months of sales and the current listings. Photo matching uses Brickognize.",
   w:"Desktop / bricklink-minifig-lookup",zip:"tools/bricklink-minifig-lookup.zip",files:["frame.js","popup.html","popup.js","manifest.json","icon16.png","icon48.png","icon128.png"],dir:"tools/bricklink-minifig-lookup/",
   steps:["Download the zip and unzip it somewhere permanent","Open chrome://extensions and turn on Developer mode","Click Load unpacked and pick the folder","Pin it from the puzzle-piece menu","After editing a file, hit the reload arrow on the extension"],
-  note:"Hides BrickLink's header and cookie banner inside the popup. Minifigure numbers only, not sets. On your phone, use the buy-scanner in the LEGO tab instead."},
+  note:"Hides BrickLink's header and cookie banner inside the popup. Minifigure numbers only, not sets. On your phone, use the Bricks tab instead."},
  {n:"Vinted Repost Assistant",k:"Chrome extension",v:"0.7.0",st:"Working",d:"Manual reposting for your own Vinted listings. Click Repost on an item, review the scraped data, and it deletes the original and prefills the sell form. You press publish yourself. Use it on items the hub flags as stale.",
   w:"Desktop / vinted-repost-assistant",zip:"tools/vinted-repost-assistant.zip",files:["README.md","manifest.json","background.js","config.js","content.js","popup.html","popup.js","styles.css"],dir:"tools/vinted-repost-assistant/",
   steps:["Download the zip and unzip it somewhere permanent","Load unpacked from chrome://extensions","Open one of your own listings and click Repost","Pick the category first so brand, size, condition and color can fill in","Check the draft and publish it yourself"],
@@ -1501,11 +1412,17 @@ function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
 
+/* ---- Shorts timetable and brick search ---- */
+HubShorts.mount($("shortsApp"),{friendPage:"crew.html"});
+HubBricks.mount($("bricksApp"),{
+  stock:r=>{goSub("lego","lego","stock");fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.id;$("l_name").focus()},
+  hunt:r=>add("hunt",{name:r.name||r.id,ref:r.id,sell:null})});
+
 /* ---- local store (same API shape as before) ---- */
 const KEY="hub-data-v1";
 let DATA={};try{DATA=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){DATA={}}
 const subs={};
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){notice("Couldn't save on this device: storage is full or blocked.")}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){notice("Couldn't save on this device: storage is full or blocked.")}HubSync.changed()}
 function emit(c){(subs[c]||[]).forEach(f=>f())}
 const snapOf=(c,id)=>({id,exists:!!(DATA[c]&&DATA[c][id]),data:()=>Object.assign({},DATA[c]&&DATA[c][id])});
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1519,26 +1436,31 @@ db={
     onSnapshot:f=>{const run=()=>f(snapOf(c,id));(subs[c]=subs[c]||[]).push(run);run()}}}
 };
 $("sync").textContent="";
+HubSync.start({data:()=>DATA,status:t=>{$("sync").textContent=t},
+  apply:cs=>{try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){}cs.forEach(emit);showBk()}});
 COLL.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));soon()}));
 db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};soon()});
 
 /* ---- backup ---- */
-const bkText=()=>JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA});
+const bkText=timetable=>JSON.stringify(Object.assign({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA},timetable?{timetable}:{}));
 const bkName=()=>"tims-hub-backup-"+localDate()+".json";
 function bkDone(){ls.set("lastBackup",localDate());showBk()}
 function showBk(){const l=ls.get("lastBackup","");$("bkLast").textContent=l?`Last backup from this device: ${l} (${daysBetween(l,localDate())} days ago).`:"No backup made from this device yet.";
   let n=0;Object.values(DATA).forEach(c=>n+=Object.keys(c||{}).length);let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||"").length/1024)}catch(e){}
-  $("storeInfo").textContent=`${n} items saved on this device, ${kb} KB.`}
-$("bkExport").addEventListener("click",()=>{download(bkText(),bkName(),"application/json");bkDone();$("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."});
+  $("storeInfo").textContent=`${n} items saved ${HubSync.on?"on your server and":"on"} this device, ${kb} KB.`}
+$("bkExport").addEventListener("click",async()=>{let t=null,miss="";if(HubSync.on)try{t=await HubSync.call("backup")}catch(e){miss=" The timetable is missing from it because the server didn't answer."}
+  download(bkText(t),bkName(),"application/json");bkDone();$("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."+miss});
 $("bkShare").addEventListener("click",async()=>{const f=new File([bkText()],bkName(),{type:"application/json"});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"Tim's Hub backup"});bkDone();$("bkMsg").textContent="Shared. AirDrop it to your other device and import it there."}catch(e){if(e.name!=="AbortError")$("bkMsg").textContent="Sharing failed. Use Export instead."}}
   else $("bkMsg").textContent="This browser can't share files. Use Export instead."});
+if(HubSync.on)$("bkHow").textContent="Your data is on your server and on each device you log in with. The server also keeps a copy of each day for 30 days. Export a file now and then in case the server is lost. Importing only adds: nothing is deleted or overwritten.";
 takeSnap();renderSnaps();showBk();
 $("bkImport").addEventListener("change",async()=>{
   const f=$("bkImport").files[0];if(!f)return;
-  try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
-    Object.keys(d).forEach(c=>{if(typeof d[c]!=="object"||!d[c])return;DATA[c]=DATA[c]||{};Object.keys(d[c]).forEach(id=>{DATA[c][id]=d[c][id];n++})});
-    persist();Object.keys(subs).forEach(emit);showBk();$("bkMsg").textContent="Imported "+n+" items. Existing items were kept."}
+  try{const j=JSON.parse(await f.text());const n=HubSync.merge(DATA,j.data||j);persist();Object.keys(subs).forEach(emit);showBk();
+    let m=n.added||n.filled?`Added ${n.added} new items${n.filled?" and filled gaps in "+n.filled+" you already had":""}. Nothing was overwritten.`:"Nothing new in that file. Your items are as they were.";
+    if(j.timetable&&HubSync.on)try{const r=await HubSync.call("restore",{method:"POST",body:j.timetable});if(r.added)m+=` Added ${r.added} posts to the timetable.`}catch(x){m+=" The timetable part didn't load: "+x.message}
+    $("bkMsg").textContent=m}
   catch(e){$("bkMsg").textContent="That file isn't a hub backup."}
   $("bkImport").value=""});
 $("apiKey").value=apiKey();
