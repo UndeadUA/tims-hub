@@ -46,4 +46,7 @@ async function logout(){if(on){if(!await run()||diff().length)throw new Error("N
     H=null;["data-v1","sync-v1"].forEach(k=>localStorage.removeItem("hub-"+k));Object.keys(localStorage).filter(k=>k.startsWith("hub-snap-")||k==="hub-apikey").forEach(k=>localStorage.removeItem(k))}
   if(window.caches)await caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))).catch(()=>{});
   location.href="/logout"}
+const out=document.getElementById("outBtn");
+if(out&&SRV&&SRV.me){out.hidden=false;out.addEventListener("click",()=>{out.disabled=true;out.textContent="Logging out…";
+  logout().catch(e=>{out.disabled=false;out.textContent="Log out";const n=document.getElementById("notice");if(n){document.getElementById("noticeText").textContent="You're still logged in. "+e.message;n.hidden=false;n.scrollIntoView({block:"nearest"})}})})}
 return{on,start,changed,run,merge,call,logout}})();
