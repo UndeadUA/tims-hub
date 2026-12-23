@@ -102,8 +102,20 @@
       </div>
       <div class="card" style="margin-top:14px" id="costCard" hidden>
         <h3>Sales missing a buy price</h3>
-        <p class="muted">Profit only counts once the buy price is known. Type what you paid and it saves straight away. Leave it empty if you don't remember.</p>
-        <div class="scroll"><table><thead><tr><th>Sold</th><th>Item</th><th class="n">Sold for</th><th class="n">Bought for</th></tr></thead><tbody id="costRows"></tbody></table></div>
+        <p class="muted">Type what you paid and press Enter for the next one. It saves straight away. Type 0 if it was free, and skip what you don't remember.</p>
+        <p class="muted">Bought several together? Tick them and enter the price of the whole lot. It's split by what each one sold for.</p>
+        <div class="row" id="costLots"></div>
+        <div class="row" style="margin-top:8px"><input id="costQ" type="search" placeholder="Search these sales" aria-label="Search these sales" style="flex:1;min-width:150px"><span class="muted" id="costLeft"></span></div>
+        <form id="costSplit" class="note" style="margin-top:10px" hidden>
+          <b id="costSel"></b>
+          <div class="f" style="margin-top:8px">
+            <label>Paid for all together (€)<input id="costSum" inputmode="decimal" autocomplete="off"></label>
+            <label>Not sold yet from this lot, worth about (€)<input id="costRest" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+          </div>
+          <p class="muted" id="costPrev" style="margin:8px 0"></p>
+          <div class="row"><button class="p">Split and save</button><button type="button" class="s" id="costClear">Clear ticks</button></div>
+        </form>
+        <div class="scroll"><table><thead><tr><th></th><th>Item</th><th class="n">Sold for</th><th class="n">Bought for</th></tr></thead><tbody id="costRows"></tbody></table></div>
         <div class="row" style="margin-top:8px"><button class="s" id="costMore">Show more</button></div>
       </div>
       <div class="card" style="margin-top:14px">
@@ -124,7 +136,8 @@
         <div class="card"><h3>Key numbers</h3><div id="anKeys"></div></div>
         <div class="card"><h3>By platform</h3><div id="byPlat"></div></div>
         <div class="card"><h3>Best sales</h3><div id="anTop"></div></div>
-        <div class="card"><h3>Slow stock</h3><p class="muted">Listed the longest. Drop the price or repost these first.</p><div id="anSlow"></div></div>
+        <div class="card"><h3>Slow stock</h3><p class="muted">Listed the longest. Drop the price or repost these first.</p>
+          <label style="margin-bottom:8px">Link to my Vinted profile<input id="vintedUrl" type="url" placeholder="https://www.vinted.de/member/…" autocomplete="off"></label><p class="muted" id="vintedMsg" hidden></p><div id="anSlow"></div></div>
         <div class="card"><h3>Season</h3><p class="muted">Sales per calendar month across all years. Plan buying and listing around the busy months.</p><div id="anSeason"></div></div>
       </div>
     </div>
@@ -662,13 +675,15 @@ function showSub(g,name){const btns=[...document.querySelectorAll(`.subnav[data-
   btns.forEach(b=>b.setAttribute("aria-pressed",b.dataset.sub===name?"true":"false"));
   document.querySelectorAll(`.sub[data-group="${g}"]`).forEach(el=>el.hidden=el.dataset.sub!==name);ls.set("sub-"+g,name)}
 document.querySelectorAll(".subnav").forEach(n=>{const g=n.dataset.group;n.addEventListener("click",e=>{const b=e.target.closest("button");if(b)showSub(g,b.dataset.sub)});showSub(g,ls.get("sub-"+g,""))});
+// Only a real Vinted address may become a link.
+function vintedLink(v){try{const u=new URL(/^https?:/i.test(v)?v:"https://"+v);return /^https?:$/.test(u.protocol)&&/(^|\.)vinted\.[a-z]{2,3}(\.[a-z]{2})?$/.test(u.hostname)?"https://"+u.host+u.pathname:""}catch(e){return""}}
 function goSub(v,g,name){location.hash=v;if(g)showSub(g,name)}
 
 /* ---- data helpers ---- */
 function add(col,data){if(!db){return Promise.resolve()}return db.collection(col).add(Object.assign({createdAt:Date.now()},data)).catch(e=>notice("Could not save: "+(e.message||e)))}
 function put(col,id,data){if(!db)return Promise.resolve();return db.doc(col+"/"+id).set(data).catch(e=>notice("Could not save: "+(e.message||e)))}
 let undoBuf=[],undoT=0;
-function toast(msg,undo){const t=$("toast");$("toastMsg").textContent=msg;$("toastUndo").hidden=!undo;t.hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{t.hidden=true;undoBuf=[]},6000)}
+function toast(msg,undo,ms){const t=$("toast");$("toastMsg").textContent=msg;$("toastUndo").hidden=!undo;t.hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{t.hidden=true;undoBuf=[]},ms||6000)}
 function del(col,id){if(!db)return Promise.resolve();const old=(S[col]||[]).find(x=>x.id===id);
   return db.doc(col+"/"+id).delete().then(()=>{if(!old)return;undoBuf.push([col,id,strip(old)]);toast(undoBuf.length>1?`Deleted ${undoBuf.length} items.`:"Deleted.",true)}).catch(e=>notice("Could not delete: "+(e.message||e)))}
 const strip=o=>{const c=Object.assign({},o);delete c.id;return c};
@@ -701,23 +716,30 @@ function renderHome(){
   const open=S.todos.filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(-5);
   const dueTxt=t=>{if(!t.due||t.done)return"";const k=daysBetween(today,t.due);return ` <span class="pill" style="${k<0?"background:var(--red);color:#fff":""}">${k<0?(-k)+"d late":k===0?"today":k===1?"tomorrow":parseDay(t.due).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}</span>`};
   $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}${dueTxt(t)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
-  const at=[],L=(txt,v,g,sub)=>at.push(`<a href="#${v}" data-gv="${v}" data-gg="${g||""}" data-gs="${sub||""}" style="color:inherit;text-decoration:none;flex:1">${txt}</a>`);
+  const at=[],L=(txt,v,g,sub,to)=>at.push(`<a href="#${v}" data-gv="${v}" data-gg="${g||""}" data-gs="${sub||""}" data-gt="${to||""}" style="color:inherit;text-decoration:none;flex:1">${txt}</a>`);
   S.exams.filter(x=>x.date>=today&&daysBetween(today,x.date)<=7).sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{const k=daysBetween(today,x.date);L(`<b>${esc(x.subject)} ${esc(x.kind)}</b> ${k===0?"today":k===1?"tomorrow":"in "+k+" days"}${x.topics?": "+esc(x.topics):""}`,"school","school","exams")});
   const bankLine=HubMoney.homeLine();if(bankLine)L(esc(bankLine),"money");
   const gymLine=HubGym.todayLine();if(gymLine)L(esc(gymLine),"gym");
   if(due)L(`${due} flashcards due for review.`,"school","school","cards");
   S.todos.filter(t=>!t.done&&t.due&&t.due<=today).forEach(t=>L(`To-do ${t.due<today?"overdue":"due today"}: ${esc(t.text)}`,"home"));
-  const st=n.stale.length;if(st)L(`${st} listing${st>1?"s":""} up for 30+ days. Repost or drop the price, starting with ${esc(n.stale.sort((a,b)=>String(a.listed).localeCompare(String(b.listed)))[0].name)}.`,"lego","lego","stats");
+  // Vinted listings open the Vinted profile, because that's where they get reposted. Everything else opens the list in here.
+  const vUrl=vintedLink(S.settings.vintedUrl),byAge=n.stale.slice().sort((a,b)=>String(a.listed).localeCompare(String(b.listed)));
+  [["Vinted ",byAge.filter(p=>p.platform==="Vinted"),vUrl],["",byAge.filter(p=>p.platform!=="Vinted"),""]].forEach(([w,a,url])=>{if(!a.length)return;
+    const t=`${a.length} ${w}listing${a.length>1?"s":""} up for 30+ days. Repost or drop the price, starting with ${esc(a[0].name)}.`;
+    if(url)at.push(`<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;flex:1">${t} <u>Open Vinted</u></a>`);
+    else L(t+(w?" <u>Add your Vinted link</u>":""),"lego","lego","stats",w?"vintedUrl":"")});
   ["eBay","Vinted","Kleinanzeigen"].forEach(pl=>{const a=n.yearSold.filter(p=>p.platform===pl);const r=a.reduce((t,p)=>t+(p.sold||0),0);
     if(a.length>=30||r>=2000)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Past the DAC7 limit, so ${pl} reports you. Keep buy receipts.`,"lego","lego","tax");
     else if(a.length>=24||r>=1600)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Close to the reporting limit.`,"lego","lego","tax")});
-  const miss=n.sold.filter(p=>typeof p.buy!=="number").length;if(miss)L(`${miss} sales have no buy price, so their profit is unknown.`,"lego","lego","stock");
+  const miss=n.sold.filter(p=>typeof p.buy!=="number").length;if(miss)L(`${miss} sale${miss>1?"s have":" has"} no buy price, so the profit is unknown. <u>Fill in</u>`,"lego","lego","stock","costCard");
   const B=S.settings.budgets||{},mo=today.slice(0,7);Object.keys(B).forEach(c=>{const v=S.money.filter(m=>m.who==="me"&&m.type==="out"&&m.cat===c&&String(m.date).startsWith(mo)).reduce((t,m)=>t+m.amt,0);if(v>B[c])L(`Over your ${esc(c)} budget: ${eur(v)} of ${eur(B[c])}.`,"money")});
   if(!practicedToday()&&h>=15)L("No guitar practice logged today.","guitar","guitar","play");
   const lb=ls.get("lastBackup","");if(COLL.some(c=>S[c].length)&&(!lb||daysBetween(lb,today)>=14))L(lb?`Last backup was ${daysBetween(lb,today)} days ago. Export one now.`:"You haven't made a backup on this device yet.","tools","tools","set");
   $("attn").innerHTML=at.map(x=>`<li>${x}</li>`).join("")||`<li class="muted">All clear.</li>`;
 }
-$("attn").addEventListener("click",e=>{const a=e.target.closest("[data-gv]");if(!a)return;e.preventDefault();goSub(a.dataset.gv,a.dataset.gg,a.dataset.gs)});
+$("attn").addEventListener("click",e=>{const a=e.target.closest("[data-gv]");if(!a)return;e.preventDefault();goSub(a.dataset.gv,a.dataset.gg,a.dataset.gs);
+  // The hash change scrolls to the top first, so go to the exact spot after it.
+  const to=a.dataset.gt&&$(a.dataset.gt);if(to)setTimeout(()=>{to.scrollIntoView({block:to.matches("input")?"center":"start"});const f=to.matches("input")?to:to.querySelector("[data-cost]");if(f)f.focus({preventScroll:true})},60)});
 $("todoForm").addEventListener("submit",e=>{e.preventDefault();const v=$("todoIn").value.trim();if(!v)return;add("todos",{text:v,done:false,due:$("todoDue").value||""});$("todoIn").value="";$("todoDue").value=""});
 $("todoList").addEventListener("click",e=>{const t=e.target;
   if(t.dataset.t){const x=S.todos.find(q=>q.id===t.dataset.t);if(x)put("todos",x.id,Object.assign(strip(x),{done:t.checked,doneAt:t.checked?Date.now():undefined}))}
@@ -787,12 +809,7 @@ function renderLego(){
   const flips=bought.length;
   $("taxHint").innerHTML=`<div class="kv"><span>Sales in ${n.yr}</span><b>${n.yearSold.length}</b></div><div class="kv"><span>Revenue in ${n.yr}</span><b>${eur(yrRev)}</b></div><div class="kv"><span>Known profit in ${n.yr}</span><b>${eur(yrPr)}</b></div><div class="kv"><span>Sales without a buy price</span><b>${noCost}</b></div>
   <p class="muted">Selling your own old LEGO is a private sale and tax-free. Buying LEGO to resell it is different: profit from items you sell within a year of buying them is taxable once it reaches €1,000 a year (Freigrenze). Regular buying to resell at volume can count as a business, which needs a Gewerbe. ${flips?`You have ${flips} sales this year with a buy price, so a part of your sales counts as buying to resell.`:""} Fill in buy prices and dates so you can show the real numbers if the Finanzamt asks.</p>`;
-  // missing costs
-  const miss=n.sold.filter(p=>typeof p.buy!=="number").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-  $("costCard").hidden=!miss.length;
-  if(miss.length&&!$("costRows").contains(document.activeElement)){const sh=miss.slice(0,costLimit);
-    $("costRows").innerHTML=sh.map(p=>`<tr><td>${esc(p.date||"")}</td><td>${esc(p.name)}<br><small class="muted">${esc(p.platform||"")}</small></td><td class="n">${eur(p.sold)}</td><td class="n"><input class="inl" data-cost="${esc(p.id)}" inputmode="decimal" placeholder="€"></td></tr>`).join("");
-    $("costMore").hidden=miss.length<=costLimit;$("costMore").textContent=`Show more (${miss.length-sh.length} left)`}
+  renderCosts();
   // table
   const f=$("legoFilter").value,pf=$("legoPlatF").value,q=$("legoQ").value.trim().toLowerCase();
   const rows=S.lego.filter(p=>(!f||p.status===f)&&(!pf||p.platform===pf)&&(!q||(p.name+" "+(p.ref||"")+" "+(p.note||"")).toLowerCase().includes(q))).sort((a,b)=>String(b.date||b.listed||"").localeCompare(String(a.date||a.listed||""))||(b.createdAt||0)-(a.createdAt||0));
@@ -805,10 +822,59 @@ function renderLego(){
   $("lgPick").innerHTML=`<option value="">Or pick from stock…</option>`+S.lego.filter(p=>p.status!=="Sold").map(p=>`<option value="${esc(p.id)}">${esc((p.ref?p.ref+" ":"")+p.name)}</option>`).join("");
   renderAnalytics();renderFees();
 }
-let costLimit=15;
-$("costMore").addEventListener("click",()=>{costLimit+=30;renderLego()});
-$("costRows").addEventListener("change",e=>{const id=e.target.dataset.cost;if(!id)return;const v=num(e.target.value);if(v==null||v<0)return;const p=S.lego.find(x=>x.id===id);if(!p)return;
-  e.target.blur();put("lego",id,Object.assign(strip(p),{buy:v}))});
+/* ---- buy prices of past sales ---- */
+let costLimit=40,costSig="";
+const costTicks=new Set(),costDone=new Set(); // costDone: filled in since the page opened. They stay in the list so it doesn't jump while typing.
+const noBuy=p=>p.status==="Sold"&&typeof p.buy!=="number";
+const costText=v=>typeof v==="number"?String(v).replace(".",","):"";
+const costPrice=v=>{const n=num(v);return n!=null&&n>=0?n:null};
+// Splits a lot price over its sales by what they sold for, to the cent. "rest" is the value of what hasn't sold yet and takes its share too.
+function costShares(items,sum,rest){const w=items.map(p=>p.sold>0?p.sold:0),t=w.reduce((a,b)=>a+b,0),even=!t;
+  const all=even?items.length:t+rest,cents=Math.round(sum*100);let run=0,given=0;
+  return items.map((p,i)=>{run+=even?1:w[i];const upto=Math.round(cents*run/all),c=upto-given;given=upto;return c/100})}
+const costPicked=()=>S.lego.filter(p=>costTicks.has(p.id)&&p.status==="Sold");
+function costPreview(){const a=costPicked(),sum=costPrice($("costSum").value),rest=costPrice($("costRest").value)||0,sold=a.reduce((t,p)=>t+(p.sold||0),0);
+  $("costSplit").hidden=!a.length;$("costSel").textContent=`${a.length} sale${a.length===1?"":"s"} ticked, sold for ${eur(sold)}`;
+  if(sum==null){$("costPrev").textContent="";return}
+  const got=costShares(a,sum,rest).reduce((t,x)=>t+x,0);
+  $("costPrev").textContent=`These sales carry ${eur(got)} of the price, so they made ${eur(sold-got-a.reduce((t,p)=>t+(p.fees||0),0))} profit.`}
+function renderCosts(){
+  const miss=S.lego.filter(noBuy),q=$("costQ").value.trim().toLowerCase();
+  const list=S.lego.filter(p=>p.status==="Sold"&&(noBuy(p)||costDone.has(p.id))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  $("costCard").hidden=!list.length;$("costLeft").textContent=miss.length?`${miss.length} left`:"All filled in";
+  // Notes that name the lot, like "From the €500 lot", become one button that ticks the whole lot.
+  const lots={};miss.forEach(p=>{const m=/from the €\s?(\d+(?:[.,]\d+)?) lot/i.exec(p.note||"");if(m)(lots[m[1]]=lots[m[1]]||[]).push(p.id)});
+  $("costLots").innerHTML=Object.keys(lots).map(k=>`<button type="button" class="s" data-lotsum="${esc(k)}">Tick the ${lots[k].length} from the €${esc(k)} lot</button>`).join("");
+  const hit=list.filter(p=>!q||[p.name,p.ref,p.note,p.platform,p.date].join(" ").toLowerCase().includes(q)),sh=hit.slice(0,costLimit),sig=q+"|"+sh.map(p=>p.id).join();
+  if(sig!==costSig&&!$("costRows").contains(document.activeElement)){costSig=sig;
+    $("costRows").innerHTML=sh.map(p=>`<tr><td><input type="checkbox" class="tick" data-tick="${esc(p.id)}" ${costTicks.has(p.id)?"checked":""} aria-label="Tick ${esc(p.name)}"></td><td>${esc(p.name)}<br><small class="muted">${esc([p.date,p.platform].filter(Boolean).join(" · "))}</small></td><td class="n">${eur(p.sold)}</td><td class="n"><input class="inl" data-cost="${esc(p.id)}" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="€" value="${costText(p.buy)}" aria-label="Bought for, ${esc(p.name)}"></td></tr>`).join("")||`<tr><td colspan="4" class="muted">Nothing matches.</td></tr>`}
+  else $("costRows").querySelectorAll("[data-cost]").forEach(i=>{const p=S.lego.find(x=>x.id===i.dataset.cost);if(p&&i!==document.activeElement)i.value=costText(p.buy)});
+  $("costRows").querySelectorAll("[data-tick]").forEach(i=>i.checked=costTicks.has(i.dataset.tick));
+  $("costMore").hidden=hit.length<=costLimit;$("costMore").textContent=`Show more (${hit.length-sh.length} left)`;costPreview()}
+$("costMore").addEventListener("click",()=>{costLimit+=60;renderCosts()});
+$("costQ").addEventListener("input",()=>{costLimit=40;renderCosts()});
+$("costLots").addEventListener("click",e=>{const k=e.target.dataset.lotsum;if(!k)return;costTicks.clear();
+  S.lego.filter(noBuy).forEach(p=>{const m=/from the €\s?(\d+(?:[.,]\d+)?) lot/i.exec(p.note||"");if(m&&m[1]===k)costTicks.add(p.id)});
+  $("costSum").value=k;$("costRest").value="";renderCosts();$("costSplit").scrollIntoView({block:"center"})});
+$("costRows").addEventListener("change",e=>{const t=e.target;
+  if(t.dataset.tick){costTicks[t.checked?"add":"delete"](t.dataset.tick);costPreview();return}
+  const p=S.lego.find(x=>x.id===t.dataset.cost);if(!p)return;const v=costPrice(t.value);
+  if(v==null&&t.value.trim()){t.value=costText(p.buy);return}
+  if(v===(typeof p.buy==="number"?p.buy:null))return;
+  costDone.add(p.id);put("lego",p.id,Object.assign(strip(p),{buy:v==null?undefined:v}))});
+$("costRows").addEventListener("keydown",e=>{if(e.key!=="Enter"||!e.target.dataset.cost)return;e.preventDefault();
+  const a=[...$("costRows").querySelectorAll("[data-cost]")],nx=a[a.indexOf(e.target)+1];if(nx)nx.focus();else e.target.blur()});
+["costSum","costRest"].forEach(id=>$(id).addEventListener("input",costPreview));
+function costReset(){costTicks.clear();$("costSum").value=$("costRest").value="";renderCosts()}
+$("costClear").addEventListener("click",costReset);
+$("costSplit").addEventListener("submit",e=>{e.preventDefault();const a=costPicked(),sum=costPrice($("costSum").value);if(!a.length)return;
+  if(sum==null){$("costPrev").textContent="Enter what you paid for all of them.";$("costSum").focus();return}
+  const sh=costShares(a,sum,costPrice($("costRest").value)||0),old=a.map(p=>["lego",p.id,strip(p)]);
+  a.forEach((p,i)=>{costDone.add(p.id);put("lego",p.id,Object.assign(strip(p),{buy:sh[i]}))});
+  undoBuf=old;toast(`Saved ${a.length} buy price${a.length===1?"":"s"}.`,true,15000);costReset()});
+$("vintedUrl").addEventListener("change",()=>{const raw=$("vintedUrl").value.trim(),v=raw?vintedLink(raw):"",bad=!!raw&&!v;
+  $("vintedMsg").hidden=!bad;$("vintedMsg").textContent=bad?"That's not a Vinted address. Copy it from your profile page on Vinted.":"";if(bad)return;
+  S.settings.vintedUrl=v;put("settings","main",S.settings);if(v)toast("Saved. The 30+ days line on Home now opens your Vinted profile.")});
 $("csvBtn").addEventListener("click",()=>{
   const cols=["ref","name","status","platform","src","cond","buy","ask","sold","fees","listed","date","note"];
   const q=v=>{v=v==null?"":String(v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -818,6 +884,7 @@ $("csvBtn").addEventListener("click",()=>{
 /* ---- analytics ---- */
 const ym=d=>String(d||"").slice(0,7);
 function renderAnalytics(){
+  if(document.activeElement!==$("vintedUrl")&&$("vintedMsg").hidden)$("vintedUrl").value=S.settings.vintedUrl||"";
   const sold=S.lego.filter(p=>p.status==="Sold"&&p.date&&typeof p.sold==="number");
   if(!sold.length){$("anChart").innerHTML=`<p class="muted">Mark items as sold to see charts.</p>`;["anKeys","anTop","anSlow","anSeason","anLegend"].forEach(i=>$(i).innerHTML="");$("byPlat").innerHTML=`<p class="muted">Mark items as sold to see this.</p>`;return}
   const r=$("anRange").value;const months=[];const end=new Date();
