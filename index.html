@@ -594,7 +594,7 @@
       <div class="grid" style="margin-top:10px">
         <div class="card">
           <h3>Backup</h3>
-          <p class="muted">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over. Importing merges: nothing on that device is deleted.</p>
+          <p class="muted" id="bkHow">Your data lives only on this device. Export a backup now and then, and import it on another device to copy everything over. Importing merges: nothing on that device is deleted.</p>
           <div class="row"><button class="p" id="bkExport">Export backup</button><button id="bkShare">Share…</button></div>
           <label style="margin-top:10px">Import a backup file<input type="file" id="bkImport" accept=".json,application/json"></label>
           <p class="muted" id="bkMsg"></p>
@@ -618,7 +618,8 @@
 </div>
 </main>
 
-<script src="cloud.js"></script>
+<script src="server.js"></script>
+<script src="sync.js"></script>
 <script src="shorts.js"></script>
 <script src="bricks.js"></script>
 <script src="gym.js"></script>
@@ -1427,15 +1428,13 @@ HubBricks.mount($("bricksApp"),{
   hunt:r=>add("hunt",{name:r.name||r.id,ref:r.id,sell:null})});
 
 /* ---- Gym schedule ---- */
-HubGym.mount($("gymApp"),{S,put,add,num,toast,edit:$("gymEdit"),load:()=>$("bkImport").click()});
-// The import message sits on the Tools tab, so repeat it where the plan file was picked.
-$("bkImport").addEventListener("change",()=>setTimeout(()=>{if(location.hash==="#gym")toast($("bkMsg").textContent)},400));
+HubGym.mount($("gymApp"),{S,put,add,num,toast,edit:$("gymEdit")});
 
 /* ---- local store (same API shape as before) ---- */
 const KEY="hub-data-v1";
 let DATA={};try{DATA=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){DATA={}}
 const subs={};
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){notice("Couldn't save on this device: storage is full or blocked.")}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){notice("Couldn't save on this device: storage is full or blocked.")}HubSync.changed()}
 function emit(c){(subs[c]||[]).forEach(f=>f())}
 const snapOf=(c,id)=>({id,exists:!!(DATA[c]&&DATA[c][id]),data:()=>Object.assign({},DATA[c]&&DATA[c][id])});
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1449,26 +1448,31 @@ db={
     onSnapshot:f=>{const run=()=>f(snapOf(c,id));(subs[c]=subs[c]||[]).push(run);run()}}}
 };
 $("sync").textContent="";
+HubSync.start({data:()=>DATA,status:t=>{$("sync").textContent=t},
+  apply:cs=>{try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){}cs.forEach(emit);showBk()}});
 COLL.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));soon()}));
 db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};soon()});
 
 /* ---- backup ---- */
-const bkText=()=>JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA});
+const bkText=timetable=>JSON.stringify(Object.assign({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA},timetable?{timetable}:{}));
 const bkName=()=>"tims-hub-backup-"+localDate()+".json";
 function bkDone(){ls.set("lastBackup",localDate());showBk()}
 function showBk(){const l=ls.get("lastBackup","");$("bkLast").textContent=l?`Last backup from this device: ${l} (${daysBetween(l,localDate())} days ago).`:"No backup made from this device yet.";
   let n=0;Object.values(DATA).forEach(c=>n+=Object.keys(c||{}).length);let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||"").length/1024)}catch(e){}
-  $("storeInfo").textContent=`${n} items saved on this device, ${kb} KB.`}
-$("bkExport").addEventListener("click",()=>{download(bkText(),bkName(),"application/json");bkDone();$("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."});
+  $("storeInfo").textContent=`${n} items saved ${HubSync.on?"on your server and":"on"} this device, ${kb} KB.`}
+$("bkExport").addEventListener("click",async()=>{let t=null,miss="";if(HubSync.on)try{t=await HubSync.call("backup")}catch(e){miss=" The timetable is missing from it because the server didn't answer."}
+  download(bkText(t),bkName(),"application/json");bkDone();$("bkMsg").textContent="Backup saved. On iPhone, pick Save to Files."+miss});
 $("bkShare").addEventListener("click",async()=>{const f=new File([bkText()],bkName(),{type:"application/json"});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"Tim's Hub backup"});bkDone();$("bkMsg").textContent="Shared. AirDrop it to your other device and import it there."}catch(e){if(e.name!=="AbortError")$("bkMsg").textContent="Sharing failed. Use Export instead."}}
   else $("bkMsg").textContent="This browser can't share files. Use Export instead."});
+if(HubSync.on)$("bkHow").textContent="Your data is on your server and on each device you log in with. The server also keeps a copy of each day for 30 days. Export a file now and then in case the server is lost. Importing only adds: nothing is deleted or overwritten.";
 takeSnap();renderSnaps();showBk();
 $("bkImport").addEventListener("change",async()=>{
   const f=$("bkImport").files[0];if(!f)return;
-  try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
-    Object.keys(d).forEach(c=>{if(typeof d[c]!=="object"||!d[c])return;DATA[c]=DATA[c]||{};Object.keys(d[c]).forEach(id=>{DATA[c][id]=d[c][id];n++})});
-    persist();Object.keys(subs).forEach(emit);showBk();$("bkMsg").textContent="Imported "+n+" items. Existing items were kept."}
+  try{const j=JSON.parse(await f.text());const n=HubSync.merge(DATA,j.data||j);persist();Object.keys(subs).forEach(emit);showBk();
+    let m=n.added||n.filled?`Added ${n.added} new items${n.filled?" and filled gaps in "+n.filled+" you already had":""}. Nothing was overwritten.`:"Nothing new in that file. Your items are as they were.";
+    if(j.timetable&&HubSync.on)try{const r=await HubSync.call("restore",{method:"POST",body:j.timetable});if(r.added)m+=` Added ${r.added} posts to the timetable.`}catch(x){m+=" The timetable part didn't load: "+x.message}
+    $("bkMsg").textContent=m}
   catch(e){$("bkMsg").textContent="That file isn't a hub backup."}
   $("bkImport").value=""});
 $("apiKey").value=apiKey();

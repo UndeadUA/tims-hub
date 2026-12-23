@@ -38,7 +38,7 @@ const textToItems=t=>t.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(
   const i={n:p[0],s:p[1]||"",r:p[2]||""};if(less)i.less=true;return i});
 
 /* ---- page ---- */
-let api,top,edit,week=null,moving=null,draft={},editKey=null;
+let api,top,edit,file,week=null,moving=null,draft={},editKey=null;
 const plan=()=>api.S.gymplan.find(x=>x.id==="main")||null;
 const recs=()=>{const o={};api.S.gymdays.forEach(r=>o[r.id]=r);return o};
 const savePlan=ch=>{const p=Object.assign({workouts:[],times:[]},plan(),ch);delete p.id;return api.put("gymplan","main",p)};
@@ -90,7 +90,7 @@ function editCards(p,today){
   <div class="card"><h3>Program</h3><p class="muted">One exercise per line: name | sets × reps | rest. Workouts take turns, and a missed day doesn't use up a turn.</p>
     <form id="gymProg">${(p&&p.workouts||[]).concat({name:"",items:[]}).map((w,i,a)=>`<div style="margin-bottom:12px"><label>${i===a.length-1?"New workout":"Workout "+(i+1)}<input name="wn${i}" value="${esc(w.name)}" placeholder="Name, e.g. Workout A" autocomplete="off"></label><textarea name="wi${i}" rows="${Math.max(3,w.items.length+1)}" aria-label="Exercises" placeholder="Bench press | 3 × 8–12 | 2 min" style="margin-top:6px">${esc(itemsToText(w.items))}</textarea></div>`).join("")}
     <label>Rules and notes<textarea name="notes" rows="4">${esc(p&&p.notes||"")}</textarea></label>
-    <div class="row" style="margin-top:10px"><button class="p">Save program</button><button type="button" data-gload="1">Load a plan file</button></div></form></div></div>`}
+    <div class="row" style="margin-top:10px"><button class="p">Save program</button><button type="button" data-gload="1">${p?"Replace with a plan file":"Load a plan file"}</button></div></form></div></div>`}
 
 function render(){
   if(!api)return;
@@ -110,7 +110,7 @@ function move(from,to,t,m){
 
 function click(e){
   const b=e.target.closest("button");if(!b)return;const g=b.dataset,today=day(new Date()),p=plan();
-  if(g.gload)return api.load();
+  if(g.gload)return file.click();
   if(g.gver){savePlan({times:p.times.filter(x=>x.from!==g.gver)});return}
   if(g.gweek){week=plus(week||monday(today),+g.gweek);moving=null;return render()}
   if(g.gedit){const v=timesOn(p,today),d=v&&Object.values(v.days||{})[0];moving={d:g.gedit,t:g.t||(d?d.t:"17:00"),m:+g.m||60};return render()}
@@ -133,7 +133,14 @@ function submit(e){
   if(f.id==="gymProg"){const ws=[];for(let i=0;f.elements["wn"+i];i++){const items=textToItems(x("wi"+i)),name=x("wn"+i);if(name||items.length)ws.push({name:name||"Workout "+(i+1),items})}
     savePlan({workouts:ws,notes:x("notes")});api.toast("Program saved.")}}
 
+// A plan file replaces the whole program. The normal import on the Tools tab only fills gaps.
+async function loadFile(){const f=file.files[0];file.value="";if(!f)return;
+  try{const j=JSON.parse(await f.text()),m=(j.data||j).gymplan.main;if(!Array.isArray(m.workouts)||!Array.isArray(m.times))throw 0;
+    await api.put("gymplan","main",m);api.toast("Program loaded.")}
+  catch(e){api.toast("That file isn't a gym plan.")}}
+
 function mount(el,a){api=a;
+  file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.hidden=true;file.addEventListener("change",loadFile);document.body.appendChild(file);
   el.innerHTML=`<div id="gymTop" class="gstack"></div>`;top=el.firstChild;edit=a.edit;
   el.addEventListener("click",click);edit.addEventListener("click",click);
   el.addEventListener("submit",submit);edit.addEventListener("submit",submit);
