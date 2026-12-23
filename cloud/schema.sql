@@ -86,3 +86,28 @@ create policy "members see settings" on public.timetable_settings for select to 
 drop policy if exists "members change settings" on public.timetable_settings;
 create policy "members change settings" on public.timetable_settings for update to authenticated
   using (private.is_member()) with check (private.is_member());
+
+-- One row only the owner can change: the address of BrickRadar. Set it in the hub, not in this public file.
+create table if not exists public.owner_settings (
+  id int primary key default 1 check (id = 1),
+  scanner_url text not null default '' check (scanner_url = '' or (scanner_url ~ '^https://[^[:space:]]+$' and length(scanner_url) <= 500))
+);
+insert into public.owner_settings default values on conflict do nothing;
+
+create or replace function private.is_owner() returns boolean
+  language sql stable security definer set search_path = ''
+  as $$ select exists (select 1 from public.members where user_id = (select auth.uid()) and role = 'owner') $$;
+revoke all on function private.is_owner() from public;
+grant execute on function private.is_owner() to authenticated;
+
+alter table public.owner_settings enable row level security;
+revoke all on public.owner_settings from anon, authenticated;
+grant select on public.owner_settings to authenticated;
+grant update (scanner_url) on public.owner_settings to authenticated;
+
+drop policy if exists "members see owner settings" on public.owner_settings;
+create policy "members see owner settings" on public.owner_settings for select to authenticated using (private.is_member());
+
+drop policy if exists "owner changes owner settings" on public.owner_settings;
+create policy "owner changes owner settings" on public.owner_settings for update to authenticated
+  using (private.is_owner()) with check (private.is_owner());

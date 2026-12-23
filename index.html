@@ -1413,7 +1413,7 @@ renderAll();
 
 /* ---- Shorts timetable and brick search ---- */
 HubShorts.mount($("shortsApp"),{friendPage:"crew.html"});
-HubBricks.mount($("bricksApp"),{
+HubBricks.mount($("bricksApp"),{owner:true,scanner:HubShorts.scanner,
   stock:r=>{goSub("lego","lego","stock");fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.id;$("l_name").focus()},
   hunt:r=>add("hunt",{name:r.name||r.id,ref:r.id,sell:null})});
 

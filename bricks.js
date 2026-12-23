@@ -16,11 +16,22 @@ async function shrink(file){try{const b=await createImageBitmap(file),k=Math.min
 function mount(root,opt={}){
   let cur=null,busy=false;const q=s=>root.querySelector(s);
   const recent=()=>{try{return JSON.parse(localStorage.getItem("hub-bricksRecent")||"[]")}catch(e){return[]}};
-  root.innerHTML=`<h2>Bricks</h2><div class="card" style="margin-top:14px"><form data-f class="row"><input name="q" style="flex:1 1 200px" placeholder="Number, like njo0109, 10178-1 or 3001" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="BrickLink number">
+  root.innerHTML=`<h2>Bricks</h2><div class="card" data-scan style="margin-top:14px" hidden></div><div class="card" style="margin-top:14px"><form data-f class="row"><input name="q" style="flex:1 1 200px" placeholder="Number, like njo0109, 10178-1 or 3001" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="BrickLink number">
     <select name="k" style="width:auto" aria-label="Type"><option value="">Any type</option><option value="M">Minifigure</option><option value="S">Set</option><option value="P">Part</option></select><button class="p">Search</button><button type="button" data-photo>Photo</button></form>
     <input type="file" accept="image/*" data-file hidden><p data-msg role="status" class="muted" style="margin:10px 0 0">Type a number, or take a photo of the piece.</p><div class="cands" data-c hidden></div></div>
     <div class="card" data-out style="margin-top:14px" hidden></div><div class="row" data-r style="margin-top:14px"></div>`;
   const F=q("[data-f]"),say=(t,bad)=>{const m=q("[data-msg]");m.innerHTML=t;m.className=bad?"warn":"muted"};
+  // BrickRadar is its own site with its own login, so it opens in a new tab. opt.scanner is HubShorts.scanner.
+  const X=opt.scanner;let editing=false;
+  function drawScan(){const el=q("[data-scan]"),edit=X.canEdit&&opt.owner;if(editing&&edit)return;editing=false;
+    el.hidden=!X.url&&!edit&&!X.signedOut;
+    el.innerHTML=`<h3>BrickRadar</h3>`+(X.url?`<p class="muted" style="margin:0 0 10px">Photograph a whole pile and find the pieces in it. It has its own password.</p><div class="row"><a class="btnlink" style="min-height:44px" href="${esc(X.url)}" target="_blank" rel="noopener noreferrer">Open BrickRadar</a>${edit?`<button class="s" data-scanedit>Change address</button>`:""}</div>`
+      :X.signedOut?`<p class="muted" style="margin:0"><a href="#shorts">Sign in under Shorts</a> to see the link.</p>`
+      :`<p class="muted" style="margin:0 0 10px">Paste its address here and a button to open it appears.</p><button class="s" data-scanedit>Add address</button>`)}
+  function editScan(){editing=true;q("[data-scan]").innerHTML=`<h3>BrickRadar</h3><form data-scanform><label>Address<input name="u" type="url" inputmode="url" placeholder="https://" autocomplete="off" value="${esc(X.url)}"></label><p class="warn" data-scanerr role="alert" style="margin:6px 0"></p><div class="row"><button class="p">Save</button><button type="button" data-scancancel>Cancel</button></div></form>`;q("[data-scanform] input").focus()}
+  if(X){X.watch=drawScan;drawScan();
+    root.addEventListener("submit",async e=>{if(!e.target.matches("[data-scanform]"))return;e.preventDefault();
+      try{await X.save(e.target.u.value);editing=false;drawScan()}catch(x){const m=q("[data-scanerr]");if(m)m.textContent=x instanceof TypeError?"No connection, so that wasn't saved.":x.message}})}
   function drawRecent(){const r=recent();q("[data-r]").innerHTML=r.length?`<span class="muted">Recent</span>`+r.map((x,i)=>`<button class="s" data-rec="${i}">${esc(x.id)}</button>`).join(""):""}
   function show(r){cur=r;const n=encodeURIComponent("LEGO "+r.id.replace(/-1$/,"")),o=q("[data-out]");o.hidden=false;
     const link=(u,t,s)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${t}<small>${s}</small></a>`;
@@ -47,7 +58,9 @@ function mount(root,opt={}){
   q("[data-file]").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";identify(f)});
   document.addEventListener("paste",e=>{if(!root.offsetParent)return;const f=[...(e.clipboardData&&e.clipboardData.files||[])].find(x=>x.type.startsWith("image/"));if(f){e.preventDefault();identify(f)}});
   root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-    if(d.rec!=null){const r=recent()[+d.rec];if(r){cands([]);say("");F.q.value=r.id;show(r)}}
+    if(d.scanedit!=null)editScan()
+    else if(d.scancancel!=null){editing=false;drawScan()}
+    else if(d.rec!=null){const r=recent()[+d.rec];if(r){cands([]);say("");F.q.value=r.id;show(r)}}
     else if(d.asset){say("");show({id:d.asset+"-1",k:"S",name:""})}
     else if(d.stock!=null)opt.stock(cur)
     else if(d.hunt!=null){opt.hunt(cur);b.textContent="On the hunt list";b.disabled=true}});

@@ -36,7 +36,8 @@ async function api(path,opt={},again){
 /* ---- two stores with the same shape ---- */
 const localStore={
   load:async()=>{const d=ls.get("shortsLocal",{slots:[],friend:"Friend"});
-    return{me:"me",members:[{user_id:"me",name:"Me",role:"owner"},{user_id:"friend",name:d.friend||"Friend",role:"friend"}],slots:d.slots,buffer:[],times:d.times||TIMES,gap:d.gap||GAP}},
+    return{me:"me",members:[{user_id:"me",name:"Me",role:"owner"},{user_id:"friend",name:d.friend||"Friend",role:"friend"}],slots:d.slots,buffer:[],times:d.times||TIMES,gap:d.gap||GAP,scanner:d.scanner||""}},
+  setScanner:async url=>localStore.edit(d=>{d.scanner=url}),
   settings:async(times,gap)=>localStore.edit(d=>{d.times=times;d.gap=gap}),
   edit(f){const d=ls.get("shortsLocal",{slots:[],friend:"Friend"});f(d);ls.set("shortsLocal",d)},
   add:async a=>localStore.edit(d=>a.forEach(s=>d.slots.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),done:false},s)))),
@@ -44,9 +45,10 @@ const localStore={
   del:async id=>localStore.edit(d=>{d.slots=d.slots.filter(s=>s.id!==id)})};
 const cloudStore={
   load:async()=>{const from=encodeURIComponent(new Date(Date.now()-60*864e5).toISOString());
-    const [members,slots,buffer,set]=await Promise.all([api("/rest/v1/members?select=user_id,name,role"),api("/rest/v1/slots?select=*&order=starts_at&starts_at=gte."+from),api("/rest/v1/buffer_posts?select=*&order=due_at&due_at=gte."+from),api("/rest/v1/timetable_settings?select=times,gap_hours")]);
+    const [members,slots,buffer,set,own]=await Promise.all([api("/rest/v1/members?select=user_id,name,role"),api("/rest/v1/slots?select=*&order=starts_at&starts_at=gte."+from),api("/rest/v1/buffer_posts?select=*&order=due_at&due_at=gte."+from),api("/rest/v1/timetable_settings?select=times,gap_hours"),api("/rest/v1/owner_settings?select=scanner_url")]);
     const st=set[0]||{};
-    return{me:ses.id,members,slots,buffer,times:st.times||TIMES,gap:+st.gap_hours||GAP}},
+    return{me:ses.id,members,slots,buffer,times:st.times||TIMES,gap:+st.gap_hours||GAP,scanner:(own[0]||{}).scanner_url||""}},
+  async setScanner(url){const r=await api("/rest/v1/owner_settings?id=eq.1",{method:"PATCH",body:{scanner_url:url},headers:{prefer:"return=representation"}});if(!r||!r.length)throw new Error("Only the owner can change this.")},
   settings:(times,gap)=>api("/rest/v1/timetable_settings?id=eq.1",{method:"PATCH",body:{times,gap_hours:gap}}),
   add:a=>api("/rest/v1/slots",{method:"POST",body:a.map(s=>({starts_at:s.starts_at,title:s.title,platforms:s.platforms}))}),
   // Rows that belong to someone else are silently skipped by the database, so ask for the row back.
@@ -79,6 +81,12 @@ function parseTimes(v){const a=String(v).split(/[,;\s]+/).filter(Boolean).map(x=
 // Calendar steps, not 24 h steps, so 18:00 stays 18:00 across a clock change.
 function repeats(start,rule){const n={once:1,daily7:7,weekly4:4,weekly12:12}[rule]||1,step=rule==="daily7"?1:7;
   return Array.from({length:n},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i*step);return d})}
+
+/* ---- BrickRadar address, shown by bricks.js. Kept out of this public code: it comes from the same store. ---- */
+const httpsUrl=v=>{try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:""}catch(e){return""}};
+const scanner={url:"",canEdit:false,signedOut:CLOUD&&!ses,watch:null,
+  update(D){const me=D&&D.members.find(m=>m.user_id===D.me);this.signedOut=CLOUD&&!ses;this.url=D&&!this.signedOut?httpsUrl(D.scanner):"";this.canEdit=!!me&&!this.signedOut&&me.role==="owner";if(this.watch)this.watch()},
+  save:null};
 
 /* ---- page ---- */
 function mount(root,opt={}){
@@ -135,6 +143,7 @@ function mount(root,opt={}){
 
   function draw(){
     const e=q("[data-err]");e.hidden=!err;e.textContent=err;
+    scanner.update(D);
     L.hidden=!CLOUD||!!ses;q("[data-main]").hidden=!D||(CLOUD&&!ses);
     if(!D||(CLOUD&&!ses))return;
     items=build(D,gap());
@@ -196,5 +205,6 @@ function mount(root,opt={}){
   const idle=()=>!document.hidden&&!busy&&!armed&&!pick&&!root.contains(document.activeElement&&document.activeElement.matches("input,select")?document.activeElement:null);
   if(CLOUD)setInterval(()=>{if(idle()&&ses)load()},3e4);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){load();sync()}});
+  scanner.save=async v=>{const url=v.trim()?httpsUrl(v.trim()):"";if(v.trim()&&!url)throw new Error("Use a full address that starts with https://");await store.setScanner(url);await load()};
   load().then(()=>sync())}
-return{mount,_test:{groupBuffer,build,clashes,freeTime,repeats,parseTimes}}})();
+return{mount,scanner,_test:{groupBuffer,build,clashes,freeTime,repeats,parseTimes}}})();
