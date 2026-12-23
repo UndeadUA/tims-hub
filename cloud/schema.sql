@@ -22,7 +22,8 @@ create unique index if not exists slots_one_per_time on public.slots (starts_at)
 -- One shared row: the times offered on each day and the smallest gap between posts.
 create table if not exists public.timetable_settings (
   id int primary key default 1 check (id = 1),
-  times text[] not null default '{12:00,15:00,18:00,21:00}' check (cardinality(times) between 1 and 12),
+  times jsonb not null default '[["17:00","20:00"],["18:00","21:00"],["18:00","21:00"],["18:00","21:00"],["16:00","19:00"],["11:00","19:00"],["17:00","20:00"]]'
+    check (jsonb_typeof(times) = 'array' and jsonb_array_length(times) = 7 and length(times::text) < 1000), -- Monday to Sunday
   gap_hours numeric not null default 2 check (gap_hours between 0.25 and 24)
 );
 insert into public.timetable_settings default values on conflict do nothing;
