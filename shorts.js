@@ -125,7 +125,7 @@ function mount(root,opt={}){
       return `<div class="day${k===today?" today":""}${k<today?" past":""}${a.length?"":" empty"}"><h4>${esc(d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric"}))}${k>=today?`<button data-day="${k}" aria-label="Other time on ${k}">+</button>`:""}</h4>${a.map(slotHtml).join("")}${timesHtml(d)}</div>`}).join("");
     const Z=q("[data-set]");if(!Z.contains(document.activeElement)){[...Z.querySelectorAll("[name=times]")].forEach((x,k)=>x.value=(D.times[k]||[]).join(", "));Z.gap.value=D.gap}
     const left=SHARED?ls.get("shortsLocal",{slots:[]}).slots.filter(s=>s.owner==="me").length:0;
-    q("[data-foot]").innerHTML=SHARED?`${left?`<button class="s" data-move>Copy ${left} post${left>1?"s":""} planned on this device</button>`:""}${D.bufferOn===false?"":`<button class="s" data-sync>Update from Buffer</button>`}${D.bufferOn==null?"":`<button class="s" data-key>${D.bufferOn?"Change Buffer key":"Connect Buffer"}</button>`}<a href="https://publish.buffer.com" target="_blank" rel="noopener">Open Buffer</a><button class="s" data-out>Log out</button><span data-syncmsg></span>`
+    q("[data-foot]").innerHTML=SHARED?`${left?`<button class="s" data-move>Copy ${left} post${left>1?"s":""} planned on this device</button>`:""}${D.bufferOn===false?"":`<button class="s" data-sync>Update from Buffer</button>`}${D.bufferOn==null?"":`<button class="s" data-key>${D.bufferOn?"Change Buffer key":"Connect Buffer"}</button>`}<a href="https://publish.buffer.com" target="_blank" rel="noopener">Open Buffer</a><span data-syncmsg></span>`
       :`<button class="s" data-rename>Change friend's name</button>${opt.friendPage?`<span>Your friend's page will be <a href="${esc(opt.friendPage)}">here</a>. It has Shorts and Bricks only.</span>`:""}`;
     if(SHARED&&opt.friendPage)q("[data-foot]").insertAdjacentHTML("beforeend",`<span><a href="${esc(opt.friendPage)}">See what your friend sees</a></span>`);
     hint()}
@@ -159,7 +159,6 @@ function mount(root,opt={}){
     else if(d.done){const i=items.find(x=>x.id===d.done);if(i)act(()=>store.set(i.id,{done:!i.done}))}
     else if(d.del){if(armed!==d.del){armed=d.del;draw();setTimeout(()=>{if(armed===d.del){armed="";draw()}},4000)}else{armed="";act(()=>store.del(d.del))}}
     else if(d.sync!=null)sync(true)
-    else if(d.out!=null){b.disabled=true;HubSync.logout().catch(x=>{err=x.message;draw()})}
     else if(d.key!=null){b.outerHTML=`<form data-keyform class="row"><input type="password" class="inl" style="width:220px" autocomplete="off" aria-label="Buffer key" placeholder="Paste the Buffer key"><button class="s">Save</button><span>Make one under <a href="https://publish.buffer.com/settings/api" target="_blank" rel="noopener">Buffer, Settings, API</a>. Leave it empty to disconnect.</span></form>`;q("[data-keyform] input").focus()}
     else if(d.move!=null){const l=ls.get("shortsLocal",{slots:[]}),mine=l.slots.filter(s=>s.owner==="me");
       act(async()=>{await store.add(mine);l.slots=l.slots.filter(s=>s.owner!=="me");ls.set("shortsLocal",l)})}
