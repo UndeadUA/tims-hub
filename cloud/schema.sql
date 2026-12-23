@@ -16,7 +16,16 @@ create table if not exists public.slots (
   done boolean not null default false,
   created_at timestamptz not null default now()
 );
-create index if not exists slots_starts_at on public.slots (starts_at);
+-- Everyone posts to the same channels, so one exact time can only be booked once. The first one gets it.
+create unique index if not exists slots_one_per_time on public.slots (starts_at);
+
+-- One shared row: the times offered on each day and the smallest gap between posts.
+create table if not exists public.timetable_settings (
+  id int primary key default 1 check (id = 1),
+  times text[] not null default '{12:00,15:00,18:00,21:00}' check (cardinality(times) between 1 and 12),
+  gap_hours numeric not null default 2 check (gap_hours between 0.25 and 24)
+);
+insert into public.timetable_settings default values on conflict do nothing;
 
 -- Copy of what Buffer has scheduled and sent. Only the buffer-sync function writes here.
 create table if not exists public.buffer_posts (
@@ -40,9 +49,11 @@ grant execute on function private.is_member() to authenticated;
 alter table public.members enable row level security;
 alter table public.slots enable row level security;
 alter table public.buffer_posts enable row level security;
+alter table public.timetable_settings enable row level security;
 
-revoke all on public.members, public.slots, public.buffer_posts from anon, authenticated;
-grant select on public.members, public.buffer_posts to authenticated;
+revoke all on public.members, public.slots, public.buffer_posts, public.timetable_settings from anon, authenticated;
+grant select on public.members, public.buffer_posts, public.timetable_settings to authenticated;
+grant update (times, gap_hours) on public.timetable_settings to authenticated;
 grant select, insert, update, delete on public.slots to authenticated;
 grant select, insert, update, delete on public.buffer_posts to service_role;
 
@@ -67,3 +78,10 @@ create policy "change own slots" on public.slots for update to authenticated
 drop policy if exists "delete own slots" on public.slots;
 create policy "delete own slots" on public.slots for delete to authenticated
   using (owner = (select auth.uid()) and private.is_member());
+
+drop policy if exists "members see settings" on public.timetable_settings;
+create policy "members see settings" on public.timetable_settings for select to authenticated using (private.is_member());
+
+drop policy if exists "members change settings" on public.timetable_settings;
+create policy "members change settings" on public.timetable_settings for update to authenticated
+  using (private.is_member()) with check (private.is_member());

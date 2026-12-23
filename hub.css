@@ -121,3 +121,7 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
 .cands img{width:84px;height:84px}
 .brick{display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:start}
 .brick img{width:130px;height:150px}
+.picks{display:flex;flex-wrap:wrap;gap:6px}
+.picks button{flex:1 0 auto;min-height:44px;padding:0 8px;border-style:dashed;font-size:14px;font-variant-numeric:tabular-nums}
+.picks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-style:solid}
+.slot input,.slot select{font-size:16px;padding:8px}.slot button.p{min-height:44px;font-size:14px}

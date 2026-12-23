@@ -15,5 +15,5 @@ Edge Functions: create a function named `buffer-sync`, paste `buffer-sync.ts`, d
 
 ## Who sees what
 
-- Shared: planned posts, the two names, and post captions from Buffer. You can each change only your own posts.
+- Shared: planned posts, the two names, the list of times, and post captions from Buffer. You can each change only your own posts.
 - Everything else in the hub is stored on your own device and isn't sent here.

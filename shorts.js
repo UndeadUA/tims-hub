@@ -5,6 +5,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const pad=n=>String(n).padStart(2,"0");
 const day=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const hm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
+// Times offered on each day until you change the list on the page.
+const TIMES=["12:00","15:00","18:00","21:00"],GAP=2;
 const MIN=6e4,PLAT={youtube:"YouTube",tiktok:"TikTok",instagram:"Instagram"};
 const ls={get(k,d){try{const v=localStorage.getItem("hub-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem("hub-"+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem("hub-"+k)}catch(e){}}};
@@ -32,15 +34,18 @@ async function api(path,opt={},again){
 /* ---- two stores with the same shape ---- */
 const localStore={
   load:async()=>{const d=ls.get("shortsLocal",{slots:[],friend:"Friend"});
-    return{me:"me",members:[{user_id:"me",name:"Me",role:"owner"},{user_id:"friend",name:d.friend||"Friend",role:"friend"}],slots:d.slots,buffer:[]}},
+    return{me:"me",members:[{user_id:"me",name:"Me",role:"owner"},{user_id:"friend",name:d.friend||"Friend",role:"friend"}],slots:d.slots,buffer:[],times:d.times||TIMES,gap:d.gap||GAP}},
+  settings:async(times,gap)=>localStore.edit(d=>{d.times=times;d.gap=gap}),
   edit(f){const d=ls.get("shortsLocal",{slots:[],friend:"Friend"});f(d);ls.set("shortsLocal",d)},
   add:async a=>localStore.edit(d=>a.forEach(s=>d.slots.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),done:false},s)))),
   set:async(id,p)=>localStore.edit(d=>d.slots.forEach(s=>{if(s.id===id)Object.assign(s,p)})),
   del:async id=>localStore.edit(d=>{d.slots=d.slots.filter(s=>s.id!==id)})};
 const cloudStore={
   load:async()=>{const from=encodeURIComponent(new Date(Date.now()-60*864e5).toISOString());
-    const [members,slots,buffer]=await Promise.all([api("/rest/v1/members?select=user_id,name,role"),api("/rest/v1/slots?select=*&order=starts_at&starts_at=gte."+from),api("/rest/v1/buffer_posts?select=*&order=due_at&due_at=gte."+from)]);
-    return{me:ses.id,members,slots,buffer}},
+    const [members,slots,buffer,set]=await Promise.all([api("/rest/v1/members?select=user_id,name,role"),api("/rest/v1/slots?select=*&order=starts_at&starts_at=gte."+from),api("/rest/v1/buffer_posts?select=*&order=due_at&due_at=gte."+from),api("/rest/v1/timetable_settings?select=times,gap_hours")]);
+    const st=set[0]||{};
+    return{me:ses.id,members,slots,buffer,times:st.times||TIMES,gap:+st.gap_hours||GAP}},
+  settings:(times,gap)=>api("/rest/v1/timetable_settings?id=eq.1",{method:"PATCH",body:{times,gap_hours:gap}}),
   add:a=>api("/rest/v1/slots",{method:"POST",body:a.map(s=>({starts_at:s.starts_at,title:s.title,platforms:s.platforms}))}),
   // Rows that belong to someone else are silently skipped by the database, so ask for the row back.
   async hit(id,opt){const r=await api("/rest/v1/slots?id=eq."+encodeURIComponent(id),Object.assign(opt,{headers:{prefer:"return=representation"}}));if(!r||!r.length)throw new Error("That post isn't yours to change, or it's already gone.")},
@@ -54,27 +59,30 @@ function groupBuffer(rows){const out=[];
   rows.slice().sort((a,b)=>new Date(a.due_at)-new Date(b.due_at)).forEach(r=>{const t=+new Date(r.due_at),g=out[out.length-1];
     if(g&&t-g.t<=45*MIN&&!g.platforms.includes(r.service)){g.platforms.push(r.service);g.done=g.done&&r.status==="sent"}
     else out.push({id:"b-"+r.id,t,title:r.body,platforms:[r.service],done:r.status==="sent",buffer:true})});return out}
+// Everyone posts to the same channels, so any two posts can clash, and a Buffer post belongs to whoever planned that time.
 function build(D,gap){
-  const owner=D.members.find(m=>m.role==="owner"),items=D.slots.map(s=>({id:s.id,t:+new Date(s.starts_at),title:s.title,platforms:s.platforms||[],done:s.done,who:s.owner}));
-  groupBuffer(D.buffer).forEach(g=>{g.who=owner?owner.user_id:"";
-    const own=items.filter(i=>!i.buffer&&!i.inBuffer&&i.who===g.who&&Math.abs(i.t-g.t)<=45*MIN).sort((a,b)=>Math.abs(a.t-g.t)-Math.abs(b.t-g.t))[0];
-    if(own){own.inBuffer=g.done?"sent":"scheduled";own.done=own.done||g.done}else items.push(g)});
+  const items=D.slots.map(s=>({id:s.id,t:+new Date(s.starts_at),title:s.title,platforms:s.platforms||[],done:s.done,who:s.owner}));
+  groupBuffer(D.buffer).forEach(g=>{
+    const plan=items.filter(i=>!i.buffer&&!i.inBuffer&&Math.abs(i.t-g.t)<=45*MIN).sort((a,b)=>Math.abs(a.t-g.t)-Math.abs(b.t-g.t))[0];
+    if(plan){plan.inBuffer=g.done?"sent":"scheduled";plan.done=plan.done||g.done}else items.push(g)});
   items.sort((a,b)=>a.t-b.t);
-  items.forEach(i=>i.clash=clashes(items,i.t,i.who,gap).length>0);
+  items.forEach(i=>i.clash=clashes(items.filter(x=>x!==i),i.t,gap).length>0);
   return items}
-const clashes=(items,t,who,gap)=>items.filter(i=>i.who!==who&&Math.abs(i.t-t)<gap);
-function freeTime(items,t,who,gap){for(let k=0;k<=7*96;k++){const x=t+k*15*MIN;if(!clashes(items,x,who,gap).length)return x}return null}
+const clashes=(items,t,gap)=>items.filter(i=>Math.abs(i.t-t)<gap);
+function freeTime(items,t,gap){for(let k=0;k<=7*96;k++){const x=t+k*15*MIN;if(!clashes(items,x,gap).length)return x}return null}
+function parseTimes(v){const a=String(v).split(/[,;\s]+/).filter(Boolean).map(x=>{const m=/^(\d{1,2})(?:[:.](\d{2}))?$/.exec(x);return m&&+m[1]<24&&+(m[2]||0)<60?pad(+m[1])+":"+(m[2]||"00"):null});
+  return !a.length||a.length>12||a.includes(null)?null:[...new Set(a)].sort()}
 // Calendar steps, not 24 h steps, so 18:00 stays 18:00 across a clock change.
 function repeats(start,rule){const n={once:1,daily7:7,weekly4:4,weekly12:12}[rule]||1,step=rule==="daily7"?1:7;
   return Array.from({length:n},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i*step);return d})}
 
 /* ---- page ---- */
 function mount(root,opt={}){
-  let D=null,items=[],err="",week=0,busy=false,armed="";
-  const gapH=()=>{const g=+ls.get("shortsGap",2);return g>0?g:2},gap=()=>gapH()*36e5;
+  let D=null,items=[],err="",week=0,busy=false,armed="",pick=0,pickTitle="",pickWho="me";
+  const gap=()=>(D?D.gap:GAP)*36e5;
   const q=s=>root.querySelector(s);
   const person=id=>(D&&D.members.find(m=>m.user_id===id))||{name:"Someone",role:"friend"};
-  const label=i=>i.who===D.me&&CLOUD?"You":person(i.who).name;
+  const label=i=>i.buffer?"In Buffer":i.who===D.me&&CLOUD?"You":person(i.who).name;
   root.innerHTML=`<h2>Shorts</h2>
   <p class="warn" data-err role="alert" hidden></p>
   <form class="card" data-login style="margin-top:14px;max-width:420px" hidden><h3>Sign in to the shared timetable</h3>
@@ -83,38 +91,43 @@ function mount(root,opt={}){
   <div data-main hidden>
     <p class="note" data-local hidden>Only on this device for now. Your friend will see it once the cloud account is connected.</p>
     <p data-next style="font-size:18px;margin:12px 0"></p>
-    <form class="card" data-add><h3>Plan a post</h3>
+    <div class="row" style="margin-top:18px"><h3 data-range style="margin:0 auto 0 0"></h3><button class="s" data-w="-1" aria-label="Previous week">←</button><button class="s" data-w="0">This week</button><button class="s" data-w="1" aria-label="Next week">→</button></div>
+    <p class="muted" style="margin:4px 0">Tap a time to book it.</p><div class="legend" data-legend></div>
+    <div class="week" data-week></div>
+    <details class="card how" data-more style="margin-top:14px"><summary>Other time, repeat or platforms</summary><form data-add style="margin-top:10px">
       <div class="f"><label data-whobox>Who posts<select name="who"></select></label><label>Day<input name="date" type="date" required></label><label>Time<input name="time" type="time" required></label>
       <label>Repeat<select name="rep"><option value="once">Just once</option><option value="daily7">Every day, 7 days</option><option value="weekly4">Every week, 4 weeks</option><option value="weekly12">Every week, 12 weeks</option></select></label></div>
       <label style="margin-top:10px">Video<input name="title" maxlength="200" placeholder="What if everything you touch sticks to you" autocomplete="off"></label>
       <div class="checks" style="margin-top:6px">${Object.keys(PLAT).map(p=>`<label><input type="checkbox" name="plat" value="${p}" checked>${PLAT[p]}</label>`).join("")}</div>
       <p data-hint role="status" style="margin:6px 0 10px"></p>
-      <div class="row"><button class="p" data-save>Add to timetable</button><a href="https://publish.buffer.com" target="_blank" rel="noopener">Open Buffer</a></div></form>
-    <div class="row" style="margin-top:18px"><h3 data-range style="margin:0 auto 0 0"></h3><button class="s" data-w="-1" aria-label="Previous week">←</button><button class="s" data-w="0">This week</button><button class="s" data-w="1" aria-label="Next week">→</button></div>
-    <div class="legend" data-legend></div>
-    <div class="week" data-week></div>
-    <div class="row" style="margin-top:14px"><label style="display:flex;align-items:center;gap:8px">Warn when posts are closer than<input class="inl" data-gap type="number" min="0.25" max="24" step="0.25" style="width:80px">hours</label></div>
+      <div class="row"><button class="p" data-save>Add to timetable</button></div></form></details>
+    <form class="row" data-set style="margin-top:14px"><label style="flex:1 1 220px">Times to pick from<input name="times" autocomplete="off"></label><label>Hours apart, at least<input name="gap" type="number" min="0.25" max="24" step="0.25" style="width:130px"></label><button class="s" style="align-self:end;min-height:44px">Save times</button></form>
     <div class="row muted" data-foot style="margin-top:10px"></div>
   </div>`;
   const F=q("[data-add]"),L=q("[data-login]");
   const soon=new Date(Date.now()+36e5);F.date.value=day(soon);F.time.value=pad(soon.getHours())+":00";
-  q("[data-gap]").value=gapH();
 
   function chosen(){if(!F.date.value||!F.time.value)return null;const [y,m,d]=F.date.value.split("-").map(Number),[h,n]=F.time.value.split(":").map(Number);const x=new Date(y,m-1,d,h,n);return isNaN(x)?null:x}
   const whoSel=()=>CLOUD?D.me:F.who.value||"me";
   function hint(){const el=q("[data-hint]"),t=chosen();el.className="";if(!D||!t){el.textContent="";return}
-    const all=repeats(t,F.rep.value),bad=all.filter(x=>clashes(items,+x,whoSel(),gap()).length);
+    const all=repeats(t,F.rep.value),bad=all.filter(x=>clashes(items,+x,gap()).length);
     if(+t<Date.now()-5*MIN){el.className="muted";el.textContent="That time has already passed.";return}
     if(!bad.length){el.className="pos";el.textContent=all.length>1?`All ${all.length} times are free.`:"That time is free.";return}
     el.className="warn";
     if(all.length>1){el.textContent=`${bad.length} of ${all.length} times are too close to another post: ${bad.slice(0,3).map(x=>x.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})).join(", ")}${bad.length>3?" and more":""}.`;return}
-    const c=clashes(items,+t,whoSel(),gap()).sort((a,b)=>Math.abs(a.t-t)-Math.abs(b.t-t))[0],f=freeTime(items,+t,whoSel(),gap());
-    el.innerHTML=`Too close to ${esc(label(c))} at ${hm(new Date(c.t))}. `+(f?`<button type="button" class="s" data-use="${f}">Use ${day(new Date(f))===day(t)?"":esc(new Date(f).toLocaleDateString("en-GB",{weekday:"short"}))+" "}${hm(new Date(f))}</button>`:"")}
+    const c=clashes(items,+t,gap()).sort((a,b)=>Math.abs(a.t-t)-Math.abs(b.t-t))[0],f=freeTime(items,+t,gap());
+    el.innerHTML=`Too close to ${c.buffer?"a post in Buffer":esc(label(c)==="You"?"your post":label(c))} at ${hm(new Date(c.t))}. `+(f?`<button type="button" class="s" data-use="${f}">Use ${day(new Date(f))===day(t)?"":esc(new Date(f).toLocaleDateString("en-GB",{weekday:"short"}))+" "}${hm(new Date(f))}</button>`:"")}
 
   function slotHtml(i){const p=person(i.who),mine=!i.buffer&&(!CLOUD||i.who===D.me),cls=i.buffer?"w-buffer":p.role==="owner"?"w-owner":"w-friend";
-    return `<div class="slot ${cls}${i.done?" done":""}${i.clash&&!i.done?" clash":""}"><b>${hm(new Date(i.t))}</b><span>${esc(label(i))}${i.buffer?", in Buffer":""}</span>${i.title?`<span class="muted">${esc(i.title.length>90?i.title.slice(0,88)+"…":i.title)}</span>`:""}
+    return `<div class="slot ${cls}${i.done?" done":""}${i.clash&&!i.done?" clash":""}"><b>${hm(new Date(i.t))}</b><span>${esc(label(i))}</span>${i.title?`<span class="muted">${esc(i.title.length>90?i.title.slice(0,88)+"…":i.title)}</span>`:""}
     <span class="muted">${i.platforms.map(x=>esc(PLAT[x]||x)).join(", ")}</span>${i.done?`<span class="pos">Posted</span>`:i.inBuffer?`<span class="muted">Scheduled in Buffer</span>`:""}${i.clash&&!i.done?`<span class="warn">Too close to another post</span>`:""}
     ${mine?`<div class="row">${i.inBuffer==="sent"?"":`<button data-done="${esc(i.id)}">${i.done?"Not posted yet":"Mark posted"}</button>`}<button data-del="${esc(i.id)}">${armed===i.id?"Sure?":"Delete"}</button></div>`:""}</div>`}
+
+  const at=(d,hhmm)=>{const [h,m]=hhmm.split(":").map(Number);return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m)};
+  function timesHtml(d){const open=D.times.map(t=>+at(d,t)).filter(t=>t>Date.now()&&!clashes(items,t,gap()).length);
+    if(!open.length)return "";
+    const chosen=open.includes(pick);
+    return `<div class="picks">${open.map(t=>`<button data-pick="${t}" aria-pressed="${t===pick}">${hm(new Date(t))}</button>`).join("")}</div>`+(chosen?`<form class="slot" data-book>${CLOUD?"":`<select data-pw aria-label="Who posts">${D.members.map(m=>`<option value="${esc(m.user_id)}"${m.user_id===pickWho?" selected":""}>${esc(m.name)}</option>`).join("")}</select>`}<input data-pt maxlength="200" placeholder="Which video? (optional)" aria-label="Video" value="${esc(pickTitle)}" autocomplete="off"><button class="p">Book ${hm(new Date(pick))}</button></form>`:"")}
 
   function draw(){
     const e=q("[data-err]");e.hidden=!err;e.textContent=err;
@@ -128,11 +141,12 @@ function mount(root,opt={}){
     const now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7+week*7),today=day(now);
     const days=Array.from({length:7},(_,k)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+k));
     const sh=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});q("[data-range]").textContent=sh(days[0])+" to "+sh(days[6]);
-    q("[data-legend]").innerHTML=D.members.map(m=>`<span class="${m.role==="owner"?"w-owner":"w-friend"}"><span class="dot"></span>${esc(m.name)}</span>`).join("")+(D.buffer.length?`<span class="w-buffer"><span class="dot"></span>Found in Buffer</span>`:"");
+    q("[data-legend]").innerHTML=D.members.map(m=>`<span class="${m.role==="owner"?"w-owner":"w-friend"}"><span class="dot"></span>${esc(m.name)}</span>`).join("")+(D.buffer.length?`<span class="w-buffer"><span class="dot"></span>In Buffer, nobody planned it</span>`:"");
     q("[data-week]").innerHTML=days.map(d=>{const k=day(d),a=items.filter(i=>day(new Date(i.t))===k);
-      return `<div class="day${k===today?" today":""}${k<today?" past":""}${a.length?"":" empty"}"><h4>${esc(d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric"}))}${k>=today?`<button data-day="${k}" aria-label="Plan a post on ${k}">+</button>`:""}</h4>${a.map(slotHtml).join("")}</div>`}).join("");
+      return `<div class="day${k===today?" today":""}${k<today?" past":""}${a.length?"":" empty"}"><h4>${esc(d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric"}))}${k>=today?`<button data-day="${k}" aria-label="Other time on ${k}">+</button>`:""}</h4>${a.map(slotHtml).join("")}${timesHtml(d)}</div>`}).join("");
+    const Z=q("[data-set]");if(!Z.contains(document.activeElement)){Z.times.value=D.times.join(", ");Z.gap.value=D.gap}
     const left=CLOUD?ls.get("shortsLocal",{slots:[]}).slots.filter(s=>s.owner==="me").length:0;
-    q("[data-foot]").innerHTML=CLOUD?`${left?`<button class="s" data-move>Copy ${left} post${left>1?"s":""} planned on this device</button>`:""}<button class="s" data-sync>Update from Buffer</button><button class="s" data-out>Sign out</button><span data-syncmsg></span>`
+    q("[data-foot]").innerHTML=CLOUD?`${left?`<button class="s" data-move>Copy ${left} post${left>1?"s":""} planned on this device</button>`:""}<button class="s" data-sync>Update from Buffer</button><a href="https://publish.buffer.com" target="_blank" rel="noopener">Open Buffer</a><button class="s" data-out>Sign out</button><span data-syncmsg></span>`
       :`<button class="s" data-rename>Change friend's name</button>${opt.friendPage?`<span>Your friend's page will be <a href="${esc(opt.friendPage)}">here</a>. It has Shorts and Bricks only.</span>`:""}`;
     if(CLOUD&&opt.friendPage)q("[data-foot]").insertAdjacentHTML("beforeend",`<span>Your friend uses <a href="${esc(opt.friendPage)}">this page</a>. It has Shorts and Bricks only.</span>`);
     hint()}
@@ -141,7 +155,7 @@ function mount(root,opt={}){
     try{const d=await store.load();if(CLOUD&&!d.members.some(m=>m.user_id===d.me)){D=null;err="This account isn't on the timetable yet. Tim has to add it.";drop()}else{D=d;err=""}}
     catch(e){err=e instanceof TypeError?"No connection to the timetable. Showing the last version loaded.":e.message}
     draw()}
-  async function act(f){if(busy)return false;busy=true;let ok=true;try{await f()}catch(e){ok=false;err=e instanceof TypeError?"No connection, so that wasn't saved.":"Not saved: "+e.message}
+  async function act(f){if(busy)return false;busy=true;let ok=true;try{await f()}catch(e){ok=false;err=e instanceof TypeError?"No connection, so that wasn't saved.":e.status===409?"Not saved: that exact time was just taken. Pick another one.":"Not saved: "+e.message}
     busy=false;const keepErr=err;await load();if(!ok){err=keepErr;draw()}return ok}
   async function sync(manual){if(!CLOUD||!ses)return;if(!manual&&Date.now()-ls.get("bufferSync",0)<15*MIN)return;
     const say=t=>{const m=q("[data-syncmsg]");if(m&&manual)m.textContent=t};say("Checking Buffer…");
@@ -155,10 +169,16 @@ function mount(root,opt={}){
   F.addEventListener("submit",async e=>{e.preventDefault();const t=chosen();if(!t)return;
     const base={owner:whoSel(),title:F.title.value.trim(),platforms:[...F.querySelectorAll("[name=plat]:checked")].map(x=>x.value)};
     if(await act(()=>store.add(repeats(t,F.rep.value).map(d=>Object.assign({},base,{starts_at:d.toISOString()}))))){F.title.value="";F.rep.value="once";hint()}});
-  q("[data-gap]").addEventListener("change",e=>{const v=+e.target.value;if(v>0)ls.set("shortsGap",v);e.target.value=gapH();draw()});
+  q("[data-set]").addEventListener("submit",e=>{e.preventDefault();const Z=e.target,t=parseTimes(Z.times.value),g=+Z.gap.value;document.activeElement.blur();
+    if(!t||!(g>=.25&&g<=24)){err="Write up to 12 times like 12:00, 18:00, and a gap between 0.25 and 24 hours.";draw();return}
+    act(()=>store.settings(t,g))});
+  q("[data-week]").addEventListener("input",e=>{if(e.target.matches("[data-pt]"))pickTitle=e.target.value;if(e.target.matches("[data-pw]"))pickWho=e.target.value});
+  q("[data-week]").addEventListener("submit",async e=>{if(!e.target.matches("[data-book]"))return;e.preventDefault();const t=pick;
+    if(await act(()=>store.add([{owner:CLOUD?D.me:pickWho,title:pickTitle.trim(),platforms:Object.keys(PLAT),starts_at:new Date(t).toISOString()}]))){pick=0;pickTitle="";draw()}});
   root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
     if(d.w!=null){week=d.w==="0"?0:week+ +d.w;draw()}
-    else if(d.day){F.date.value=d.day;hint();F.scrollIntoView({block:"center"});F.time.focus()}
+    else if(d.pick){pick=pick===+d.pick?0:+d.pick;draw();if(pick)q("[data-book]").scrollIntoView({block:"nearest"})}
+    else if(d.day){q("[data-more]").open=true;F.date.value=d.day;hint();F.scrollIntoView({block:"center"});F.time.focus()}
     else if(d.use){const x=new Date(+d.use);F.date.value=day(x);F.time.value=hm(x);hint()}
     else if(d.done){const i=items.find(x=>x.id===d.done);if(i)act(()=>store.set(i.id,{done:!i.done}))}
     else if(d.del){if(armed!==d.del){armed=d.del;draw();setTimeout(()=>{if(armed===d.del){armed="";draw()}},4000)}else{armed="";act(()=>store.del(d.del))}}
@@ -169,8 +189,8 @@ function mount(root,opt={}){
     else if(d.rename!=null){const cur=person("friend").name;b.outerHTML=`<form data-nameform class="row"><input class="inl" style="width:140px" maxlength="40" aria-label="Friend's name" value="${esc(cur)}"><button class="s">Save</button></form>`;q("[data-nameform] input").focus()}});
   root.addEventListener("submit",e=>{if(!e.target.matches("[data-nameform]"))return;e.preventDefault();const v=e.target.querySelector("input").value.trim();if(v)localStore.edit(d=>{d.friend=v});load()});
   // Don't redraw under someone who is typing or about to confirm a delete.
-  const idle=()=>!document.hidden&&!busy&&!armed&&!root.contains(document.activeElement&&document.activeElement.matches("input,select")?document.activeElement:null);
+  const idle=()=>!document.hidden&&!busy&&!armed&&!pick&&!root.contains(document.activeElement&&document.activeElement.matches("input,select")?document.activeElement:null);
   if(CLOUD)setInterval(()=>{if(idle()&&ses)load()},3e4);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){load();sync()}});
   load().then(()=>sync())}
-return{mount,_test:{groupBuffer,build,clashes,freeTime,repeats}}})();
+return{mount,_test:{groupBuffer,build,clashes,freeTime,repeats,parseTimes}}})();
