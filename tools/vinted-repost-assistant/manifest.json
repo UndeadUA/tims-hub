@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Vinted Repost Assistant",
-  "version": "0.8.0",
-  "description": "Outlines your Vinted listings that are 30+ days old, and helps you repost them. You click, you review, you publish.",
+  "version": "0.9.0",
+  "description": "Outlines your Vinted listings that are 30+ days old, tells your hub about them, and helps you repost them. You click, you review, you publish.",
   "permissions": [
     "storage",
     "unlimitedStorage"
@@ -23,7 +23,8 @@
     "*://*.vinted.sk/*",
     "*://*.vinted.lt/*",
     "*://*.vinted.lu/*",
-    "*://*.vinted.net/*"
+    "*://*.vinted.net/*",
+    "https://brickscan.duckdns.org/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -72,7 +73,8 @@
         "*://*.vinted.lu/*"
       ],
       "js": [
-        "highlight.js"
+        "highlight.js",
+        "hub-sync.js"
       ],
       "run_at": "document_start"
     },

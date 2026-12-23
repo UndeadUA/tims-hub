@@ -8,6 +8,12 @@ On your own profile, every listing that is live and has been up for 30 days or m
 
 The age comes from the photo upload times in the data Vinted's profile page loads anyway, so the extension sends no extra requests for it. If you swap all photos of a listing, its count starts again. The limit is `REPOST_AFTER_DAYS` in `highlight.js`.
 
+## Your hub knows the dates (v0.9)
+
+When you open your own profile, the extension sends what the page just loaded (title, price, upload time, likes, views, and whether it's live) to Tim's Hub. The hub's Repost tab uses that to say when the next repost is due, and to notify you. Scroll to the last listing so it gets all of them. It asks Vinted for nothing extra.
+
+It uses your login on the hub's website in the same Chrome, so log in there once. The extension's popup shows if the last sending worked. The address is `HUB` in `background.js` and in `manifest.json`.
+
 ## What's confirmed working (v0.7)
 
 The selectors for title, description, price, photos, brand, size, condition, and color are now based on real `data-testid` attributes checked against a live, logged-in Vinted session — not guessed from markdown-extracted text. Several real bugs got found and fixed this way:

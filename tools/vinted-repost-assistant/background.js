@@ -25,3 +25,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   return true; // keep the message channel open for the async sendResponse
 });
+
+// Hands the listings from hub-sync.js to Tim's Hub. The login cookie of the
+// hub's website goes along because the extension has host permission for it.
+const HUB = "https://brickscan.duckdns.org";
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type !== "SEND_TO_HUB") return false;
+
+  fetch(HUB + "/hub/api/vinted", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: msg.items, closed: msg.closed, complete: msg.complete }),
+  })
+    .then((res) => {
+      if (res.ok) return `${msg.items.length} listings sent${msg.complete ? "" : ", scroll on for the rest"}.`;
+      if (res.status === 401) return `not logged in. Open ${HUB} in this Chrome and log in.`;
+      return `sending failed, the hub answered ${res.status}.`;
+    })
+    .catch(() => "sending failed, the hub isn't answering.")
+    .then((text) => chrome.storage.local.set({ hubSync: { text, at: Date.now() } }));
+  return false;
+});
