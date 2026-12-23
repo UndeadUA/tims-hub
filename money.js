@@ -16,13 +16,15 @@ const owed=(D,pot)=>D.filter(x=>(x.pot||"")===(pot||"")).reduce((t,x)=>t+(x.type
    Blocks are split by ****, newest first. Each starts from "Последняя запись: X" and lists what changed:
      Магазины: 1,20+3=4,20         adds           eBay: 20 снял, 15 отправил      adds one, takes off the other
      Отправил: 100+100=200         takes off      -300                                 as written
-   Lines like "Итого: …=…" are the notes' own sums. They are only used to check the result. Everything is in cents.
+   A line with only a date, like 31.12.2026, dates the block it stands in. Lines like "Итого: …=…" are the notes' own sums. They are only used to check the result. Everything is in cents.
    A sum that doesn't start from a main total, like 50+7,50=57,50, is the running total of Tim's own things. */
 const NUM=/[+-]?\s*\d+(?:[.,]\d+)?/g;
 const add=t=>(t.match(NUM)||[]).reduce((n,x)=>n+Math.round(parseFloat(x.replace(/\s/g,"").replace(",","."))*100),0);
 function readBlock(text){
-  const b={start:null,items:[],sums:[],free:[],odd:[]},L=text.split("\n").map(l=>l.trim()).filter(Boolean);
+  const b={start:null,date:"",items:[],sums:[],free:[],odd:[]},L=text.split("\n").map(l=>l.trim()).filter(Boolean);
   for(let i=0;i<L.length;i++){
+    const d=L[i].match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    if(d&&+d[1]>0&&+d[1]<32&&+d[2]>0&&+d[2]<13){b.date=`${d[3]}-${d[2].padStart(2,"0")}-${d[1].padStart(2,"0")}`;continue}
     let m=L[i].match(/^([^\d+:=-][^:=]*):\s*(.*)$/),label=m?m[1].trim():"",rest=m?m[2]:L[i];
     if(m&&!rest&&L[i+1]&&/^[\d+-]/.test(L[i+1]))rest=L[++i];
     const right=rest.includes("=")?add(rest.split("=").pop()):null;
@@ -51,12 +53,12 @@ function readNotes(text,now,empty,ownNow=0){
     const mains=[at];b.items.forEach(x=>mains.push(mains[mains.length-1]+x.c));
     b.free.filter(l=>!mains.includes(add((l.match(NUM)||["0"])[0]))).forEach(l=>{const T=terms(l),end=T&&T.reduce((a,c)=>a+c,0);
       if(!T||own&&end!==own&&T[0]!==own){odd.push(l);return}
-      if(end!==own){(own?T.slice(1):T).forEach(c=>c&&out.push({c,own:true,note:"My own things"}));own=end}});
+      if(end!==own){(own?T.slice(1):T).forEach(c=>c&&out.push({c,own:true,note:"My own things",date:b.date}));own=end}});
     left=left.slice(0,left.indexOf(b));odd.push(...b.odd);
     // The next block can also start from a sum in the middle of this one. Then it lists the rest of this one again.
     let cut=b.items.length;
     if(!left.some(x=>x.start===end))b.items.reduce((t,x,i)=>{t+=x.c;if(b.sums.includes(t)&&left.some(y=>y.start===t))cut=i+1;return t},at);
-    out.push(...b.items.slice(0,cut));at+=b.items.slice(0,cut).reduce((t,x)=>t+x.c,0)}
+    out.push(...b.items.slice(0,cut).map(x=>({...x,date:b.date})));at+=b.items.slice(0,cut).reduce((t,x)=>t+x.c,0)}
   if(!out.length&&B[0].start+B[0].items.reduce((t,x)=>t+x.c,0)===now)return{error:"Everything in these notes is already in here."};
   if(!out.length)return{error:`Your notes start from ${sum(B[B.length-1].start||0)}, but the total here is ${sum(now)}. Fix the total first, then paste again.`};
   return{opening,items:out,end:at,own,odd}}
@@ -69,7 +71,7 @@ function render(){
   out.innerHTML=`<p class="muted" style="margin:0">${n<0?"You owe Dad":"Dad owes you"}</p><div class="big gtime">${eur(Math.abs(n))}</div>
     <p class="muted" style="margin:6px 0 0">${!D.length?"Start with what Dad owes you right now.":paid?`Last payment: ${eur(paid.amt)}${paid.date?" on "+esc(nice(paid.date)):""}.`:"No payment from Dad yet."}</p>${own?`<div class="kv" style="margin-top:10px"><span>For my own things, counted separately</span><b>${eur(own)}</b></div>`:""}`;
   const L=D.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0));
-  list.innerHTML=(L.slice(0,all?undefined:12).map(x=>`<li><span>${esc(x.note||(x.type==="paid"?"Dad paid":"Dad owes me"))}<br><small class="muted">${esc(nice(x.date))}${x.src==="bank"?" · from Revolut":x.src==="notes"?" · from your notes":""}${x.pot==="own"?" · my own things":""}</small></span><b class="${x.type==="paid"?"pos":""}">${x.type==="paid"?"−":"+"}${eur(x.amt)}</b><button class="s" data-ddel="${esc(x.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`)+
+  list.innerHTML=(L.slice(0,all?undefined:12).map(x=>`<li><span>${esc(x.note||(x.pot==="own"?"My own things":x.type==="paid"?"Dad paid":"Dad owes me"))}<br><small class="muted">${esc(nice(x.date))}${x.src==="bank"?" · from Revolut":x.src==="notes"?" · from your notes":""}${x.pot==="own"?" · my own things":""}</small></span><b class="${x.type==="paid"?"pos":""}">${x.type==="paid"?"−":"+"}${eur(x.amt)}</b><button class="s" data-ddel="${esc(x.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`)+
     (!all&&L.length>12?`<li><button class="s" data-all="1">Show all ${L.length}</button></li>`:"");
   renderBank()}
 
@@ -129,9 +131,9 @@ function showNotes(f){const o=f.querySelector("[data-found]"),D=api.S.debts,{esc
   found=readNotes(f.elements.text.value,Math.round(owed(D)*100),!D.length,Math.round(owed(D,"own")*100));
   o.innerHTML=found.error?`<p class="warn">${esc(found.error)}</p>`:`<p><b>${found.items.length} entries.</b> The main total goes from ${sum(found.opening||Math.round(owed(D)*100))} to <b>${sum(found.end)}</b>${found.own?`, your own things are at <b>${sum(found.own)}</b>`:""}.</p>${found.odd.length?`<p class="warn">I'm not sure about: ${esc(found.odd.join(" / "))}</p>`:""}<button type="button" class="p" data-addnotes="1">Add them</button>`}
 async function addNotes(b){const D=api.S.debts;if(!found||found.error)return;const F=found,f=b.form;found=null;
-  let t=Date.now();const put=(c,note,own)=>api.put("debts","notes-"+t.toString(36),{type:c>0?"owe":"paid",amt:Math.abs(c)/100,date:"",note,src:"notes",createdAt:t++,...(own?{pot:"own"}:{})});
+  let t=Date.now();const put=(c,note,own,date)=>api.put("debts","notes-"+t.toString(36),{type:c>0?"owe":"paid",amt:Math.abs(c)/100,date:date||"",note,src:"notes",createdAt:t++,...(own?{pot:"own"}:{})});
   if(!D.length&&F.opening)await put(F.opening,"Total before these notes");
-  for(const x of F.items)await put(x.c,x.note,x.own);
+  for(const x of F.items)await put(x.c,x.note,x.own,x.date);
   f.reset();f.querySelector("[data-found]").innerHTML="";api.toast(`Added ${F.items.length} entries.`)}
 
 function click(e){const b=e.target.closest("button");if(!b)return;const g=b.dataset;
