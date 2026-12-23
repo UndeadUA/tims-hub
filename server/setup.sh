@@ -13,7 +13,8 @@ echo "== user and folders"
 id -u $USER_ >/dev/null 2>&1 || useradd -r -m -d $HOME_ -s /usr/sbin/nologin $USER_
 install -d -o $USER_ -g $USER_ -m 750 $HOME_
 install -d -o $USER_ -g $USER_ -m 700 $DATA $HOME_/.ssh
-as() { runuser -u $USER_ -- env HOME=$HOME_ GIT_TERMINAL_PROMPT=0 "$@"; }
+as() { runuser -u $USER_ -- env HOME=$HOME_ GIT_TERMINAL_PROMPT=0 PATH=/usr/bin:/bin "$@"; }
+cd /
 
 echo "== key for reading the repo once it is private (read-only)"
 [ -f $HOME_/.ssh/id_ed25519 ] || as ssh-keygen -q -t ed25519 -N "" -C "tims-hub server" -f $HOME_/.ssh/id_ed25519
@@ -78,8 +79,8 @@ UNIT
 # Whatever is merged into the branch goes live within five minutes. If the new version doesn't start, the old one comes back.
 cat > /usr/local/sbin/timshub-update <<UPD
 #!/usr/bin/env bash
-set -euo pipefail
-as() { runuser -u $USER_ -- env HOME=$HOME_ GIT_TERMINAL_PROMPT=0 git -C $APP "\$@"; }
+set -euo pipefail; cd /
+as() { runuser -u $USER_ -- env HOME=$HOME_ GIT_TERMINAL_PROMPT=0 PATH=/usr/bin:/bin git -C $APP "\$@"; }
 as fetch -q "git@github.com:$REPO.git" "$BRANCH" 2>/dev/null || as fetch -q "https://github.com/$REPO.git" "$BRANCH"
 old=\$(as rev-parse HEAD); new=\$(as rev-parse FETCH_HEAD)
 [ "\$old" != "\$new" ] || exit 0
