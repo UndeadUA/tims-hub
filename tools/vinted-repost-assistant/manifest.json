@@ -1,9 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Vinted Repost Assistant",
-  "version": "0.7.0",
-  "description": "Click-triggered helper for reposting your own Vinted listings. You click, you review, you publish — no scheduling, no batch runs.",
-  "permissions": ["storage", "unlimitedStorage"],
+  "version": "0.9.0",
+  "description": "Outlines your Vinted listings that are 30+ days old, tells your hub about them, and helps you repost them. You click, you review, you publish.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
   "host_permissions": [
     "*://*.vinted.de/*",
     "*://*.vinted.com/*",
@@ -20,7 +23,8 @@
     "*://*.vinted.sk/*",
     "*://*.vinted.lt/*",
     "*://*.vinted.lu/*",
-    "*://*.vinted.net/*"
+    "*://*.vinted.net/*",
+    "https://brickscan.duckdns.org/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -44,8 +48,61 @@
         "*://*.vinted.lt/*",
         "*://*.vinted.lu/*"
       ],
-      "js": ["config.js", "content.js"],
-      "css": ["styles.css"],
+      "js": [
+        "listing-dates.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://*.vinted.de/*",
+        "*://*.vinted.com/*",
+        "*://*.vinted.fr/*",
+        "*://*.vinted.co.uk/*",
+        "*://*.vinted.es/*",
+        "*://*.vinted.it/*",
+        "*://*.vinted.nl/*",
+        "*://*.vinted.at/*",
+        "*://*.vinted.be/*",
+        "*://*.vinted.pt/*",
+        "*://*.vinted.pl/*",
+        "*://*.vinted.cz/*",
+        "*://*.vinted.sk/*",
+        "*://*.vinted.lt/*",
+        "*://*.vinted.lu/*"
+      ],
+      "js": [
+        "highlight.js",
+        "hub-sync.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.vinted.de/*",
+        "*://*.vinted.com/*",
+        "*://*.vinted.fr/*",
+        "*://*.vinted.co.uk/*",
+        "*://*.vinted.es/*",
+        "*://*.vinted.it/*",
+        "*://*.vinted.nl/*",
+        "*://*.vinted.at/*",
+        "*://*.vinted.be/*",
+        "*://*.vinted.pt/*",
+        "*://*.vinted.pl/*",
+        "*://*.vinted.cz/*",
+        "*://*.vinted.sk/*",
+        "*://*.vinted.lt/*",
+        "*://*.vinted.lu/*"
+      ],
+      "js": [
+        "config.js",
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
       "run_at": "document_idle"
     }
   ],

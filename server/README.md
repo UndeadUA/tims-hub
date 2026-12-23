@@ -11,6 +11,7 @@ Install with `sudo bash server/setup.sh` after BrickRadar's setup. Then:
 - The database is copied every night to `/var/lib/timshub/backups` (30 days). Those copies are on the same server, so also export a file under Tools, Backup and settings now and then.
 - If the server is lost and set up again, each of the owner's devices sends its copy of the private data back by itself. The timetable comes back by importing an exported file.
 - Revolut is connected in the Money tab, through Enable Banking's free mode for one's own accounts (`bank.py`). The permission lasts up to 180 days, then the owner confirms again. The key stays on the server and is left out of backups. The hub checks every 6 hours and when the tab is opened.
+- Vinted reposts: the Chrome extension sends the owner's listings when they open their Vinted profile. `repost.py` decides what is due, and `push.py` notifies the owner's devices, only while something is due. The key for that is made on the server and left out of backups, so after a restore notifications have to be turned on again.
 - The Buffer key is entered under Shorts. It stays on the server and is left out of backups.
 
 To put a nightly copy back:

@@ -69,7 +69,8 @@ const VINTED_CONFIG = {
   // guarantee. Double-check you're on your own listings before selecting
   // items in bulk.
   wardrobeItemLinkMinimum: 4,
-  itemLinkSelector: 'a[href*="/items/"]',
+  // "Sell now" also points into /items/, so it is left out.
+  itemLinkSelector: 'a[href*="/items/"]:not([href*="/items/new"])',
 
   // Custom fields on the sell form. Confirmed live that these only exist
   // in the DOM once a category has been chosen — the form reveals them

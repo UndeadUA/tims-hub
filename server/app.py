@@ -24,6 +24,8 @@ from pathlib import Path
 from flask import Flask, Response, abort, g, jsonify, redirect, request, send_from_directory
 
 import bank
+import push
+import repost
 
 SITE = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("HUB_DATA", SITE / ".hub-data"))
@@ -58,6 +60,11 @@ create table if not exists buffer_posts (id text primary key, service text not n
 -- The owner's bank transactions, read through Enable Banking. Only what counts for the debt is copied to docs.
 create table if not exists bank_tx (id text primary key, day text not null, cents integer not null, currency text not null,
   name text not null, note text not null);
+-- The owner's Vinted listings, as the Chrome extension last saw them on their profile. Times are in seconds.
+create table if not exists vinted (id text primary key, title text not null, cents integer not null, uploaded integer not null,
+  live integer not null, likes integer not null, views integer not null, seen integer not null, reposts integer not null, done_at integer);
+-- The owner's devices that get notifications.
+create table if not exists push_devices (endpoint text primary key, site text not null);
 """
 
 
@@ -177,6 +184,9 @@ def same_site_only():
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
     site, origin = request.headers.get("Sec-Fetch-Site"), request.headers.get("Origin")
+    # Browsers don't let a website claim this origin, so the listing dates can only come from an installed extension.
+    if request.path == "/hub/api/vinted" and (origin or "").startswith("chrome-extension://") and request.is_json:
+        return
     if (site and site != "same-origin") or (origin and origin.split("://")[-1] != request.host) or not request.is_json:
         abort(403)
 
@@ -623,6 +633,154 @@ def bank_off():
     return jsonify(ok=True, told=told)
 
 
+# ---------------------------------------------------------------- when to repost on Vinted, for the owner alone
+
+VINTED_COLS = ("id", "title", "cents", "uploaded", "live", "likes", "views", "seen", "reposts", "done_at")
+
+
+def vinted_rows():
+    return [dict(r) for r in db().execute("select * from vinted")]
+
+
+def repost_plan():
+    return repost.plan(vinted_rows(), meta("repost"))
+
+
+@app.get("/hub/api/repost")
+@owner_only
+def repost_info():
+    rows = vinted_rows()
+    keys = meta("push_keys")
+    return jsonify(plan=repost.plan(rows, meta("repost")), settings={**repost.SETTINGS, **(meta("repost") or {})},
+                   at=meta("vinted_at"), all=meta("vinted_all", False), now=time.time(),
+                   items=[{k: r[k] for k in ("id", "title", "cents", "uploaded", "likes", "views", "reposts")}
+                          for r in rows if r["live"] and not r["done_at"]],
+                   marked=[{"id": r["id"], "title": r["title"], "at": r["done_at"]} for r in rows if r["live"] and r["done_at"]],
+                   devices=db().execute("select count(*) from push_devices").fetchone()[0],
+                   push_error=meta("push_error"), push_key=keys and keys["public"])
+
+
+@app.post("/hub/api/vinted")
+@owner_only
+def vinted_seen():
+    """The Chrome extension sends what the owner's profile page showed them. Nothing here ever calls Vinted."""
+    j = body(dict)
+    raw, closed, items, now = j.get("items"), j.get("closed", []), [], int(time.time())
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 2000 or not isinstance(closed, list):
+        abort(400, "That request can't be read.")
+    for i in raw:
+        n = [i.get(k) for k in ("cents", "uploaded", "likes", "views")] if isinstance(i, dict) else [None]
+        if not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x < 1 << 40 for x in n) \
+                or not re.fullmatch(r"\d{1,20}", str(i.get("id"))) or not isinstance(i.get("title"), str):
+            abort(400, "One of the listings can't be read.")
+        items.append({"id": str(i["id"]), "title": i["title"].strip()[:200], "cents": n[0], "uploaded": n[1],
+                      "live": int(i.get("live") is True), "likes": n[2], "views": n[3]})
+    with Write() as d:
+        rows = repost.take_in({r["id"]: r for r in vinted_rows()}, items, {str(x) for x in closed}, j.get("complete") is True, now)
+        d.execute("delete from vinted")
+        d.executemany(f"insert into vinted values ({','.join(':' + c for c in VINTED_COLS)})", rows.values())
+        set_meta("vinted_at", now)
+        if j.get("complete") is True:
+            set_meta("vinted_all", True)
+    return jsonify(ok=True)
+
+
+@app.post("/hub/api/repost/done")
+@owner_only
+def repost_done():
+    """For a repost on the phone, which the extension only hears of later."""
+    j = body(dict)
+    if not isinstance(j.get("id"), str) or not isinstance(j.get("done"), bool):
+        abort(400, "That request can't be read.")
+    n = db().execute("update vinted set done_at=? where id=?", (int(time.time()) if j["done"] else None, j["id"])).rowcount
+    return jsonify(ok=True) if n else (jsonify(error="That listing is already gone."), 404)
+
+
+@app.put("/hub/api/repost/settings")
+@owner_only
+def repost_settings():
+    j = body(dict)
+    n, every, clock = j.get("count"), j.get("every"), j.get("time")
+    if type(n) is not int or not 1 <= n <= 5 or type(every) is not int or not 1 <= every <= 14 \
+            or not isinstance(clock, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", clock):
+        abort(400, "Those settings can't be saved.")
+    set_meta("repost", {"count": n, "every": every, "time": clock})
+    return jsonify(ok=True)
+
+
+def notify(title, text, link):
+    """Wakes every device. They fetch the text from push_note. Returns how many got it."""
+    keys, sent, error = meta("push_keys"), 0, None
+    set_meta("push_note", {"title": title, "body": text, "link": link})
+    for r in db().execute("select * from push_devices").fetchall():
+        try:
+            push.send(keys, r["endpoint"], r["site"])
+            sent += 1
+        except push.PushError as x:
+            if x.gone:
+                db().execute("delete from push_devices where endpoint=?", (r["endpoint"],))
+            error = "A device no longer takes notifications. Turn them on there again." if x.gone else str(x)
+    set_meta("push_error", error)
+    return sent
+
+
+@app.post("/hub/api/push/key")
+@owner_only
+def push_key():
+    with Write():
+        if not meta("push_keys"):
+            set_meta("push_keys", push.new_keys())
+        return jsonify(key=meta("push_keys")["public"])
+
+
+@app.route("/hub/api/push", methods=["POST", "DELETE"])
+@owner_only
+def push_device():
+    endpoint = body(dict).get("endpoint")
+    if not isinstance(endpoint, str) or len(endpoint) > 1000 or not push.allowed(endpoint):
+        abort(400, "This browser's notification service isn't supported.")
+    if request.method == "DELETE":
+        db().execute("delete from push_devices where endpoint=?", (endpoint,))
+    else:
+        db().execute("insert or replace into push_devices values (?,?)", (endpoint, "https://" + request.host))
+        set_meta("push_error", None)
+    return jsonify(ok=True)
+
+
+@app.post("/hub/api/push/test")
+@owner_only
+def push_test():
+    if not notify("Tim's Hub", "Notifications work. The next one comes when a repost is due.", "#repost"):
+        return jsonify(error=meta("push_error") or "No device has notifications turned on."), 502
+    return jsonify(ok=True)
+
+
+@app.get("/hub/api/push/note")
+@owner_only
+def push_note():
+    return jsonify(meta("push_note", {}))
+
+
+def repost_check():
+    p = repost_plan()
+    if not repost.remind(p, meta("repost_told")) or not db().execute("select 1 from push_devices").fetchone():
+        return
+    first = db().execute("select title from vinted where id=?", (p["queue"][0],)).fetchone()["title"]
+    n = p["left"]
+    if notify(f"Repost {n} listing{'s' if n > 1 else ''} on Vinted", ("Start with " if n > 1 else "") + first, "#repost"):
+        set_meta("repost_told", time.time())
+
+
+def repost_loop():
+    while True:
+        try:
+            with app.app_context():
+                repost_check()
+        except Exception as x:                              # one bad round must not end the reminders for good
+            print("repost check failed:", type(x).__name__, file=sys.stderr, flush=True)
+        time.sleep(60)
+
+
 # ---------------------------------------------------------------- backups
 
 @app.get("/hub/api/backup")
@@ -657,7 +815,8 @@ def write_backup():
     with closing(connect()) as src, closing(sqlite3.connect(tmp)) as dst:
         src.backup(dst)
         dst.execute("delete from meta where k='buffer_key'")
-        dst.executemany("delete from meta where k=?", [(k,) for k in BANK_KEYS])
+        dst.executemany("delete from meta where k=?", [(k,) for k in BANK_KEYS + ("push_keys",)])
+        dst.execute("delete from push_devices")             # useless without the key
         dst.commit()
         dst.execute("vacuum")
         if dst.execute("pragma integrity_check").fetchone()[0] != "ok":
@@ -676,4 +835,5 @@ if __name__ == "__main__":
     else:
         from waitress import serve
         threading.Thread(target=bank_loop, daemon=True).start()
+        threading.Thread(target=repost_loop, daemon=True).start()
         serve(app, host="127.0.0.1", port=PORT, threads=8, ident=None)

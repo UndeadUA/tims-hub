@@ -74,7 +74,7 @@
     <h2>LEGO</h2>
     <div class="stats" id="legoStats" style="margin-top:16px"></div>
     <div class="subnav" data-group="lego">
-      <button data-sub="stock">Stock</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="lot">Lot splitter</button><button data-sub="tax">Tax limits</button>
+      <button data-sub="stock">Stock</button><button data-sub="repost">Repost</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="lot">Lot splitter</button><button data-sub="tax">Tax limits</button>
     </div>
 
     <div class="sub" data-group="lego" data-sub="stock">
@@ -125,6 +125,9 @@
         <div class="row" style="margin-top:8px"><span class="muted" id="legoCount"></span><button class="s" id="legoMore" hidden>Show more</button></div>
       </div>
     </div>
+
+    <!-- drawn by repost.js -->
+    <div class="sub" data-group="lego" data-sub="repost" hidden><div id="repostApp" style="margin-top:10px"></div></div>
 
     <div class="sub" data-group="lego" data-sub="stats" hidden>
       <div class="grid" style="margin-top:10px">
@@ -644,6 +647,7 @@
 <script src="bricks.js"></script>
 <script src="gym.js"></script>
 <script src="money.js"></script>
+<script src="repost.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -669,12 +673,16 @@ function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
   window.scrollTo(0,0)}
 window.addEventListener("hashchange",route);route();
+// Where a notification leads.
+function linked(){if(location.hash==="#repost")goSub("lego","lego","repost")}
+window.addEventListener("hashchange",linked);
 /* ---- sub tabs inside a view ---- */
 function showSub(g,name){const btns=[...document.querySelectorAll(`.subnav[data-group="${g}"] button`)];
   if(!btns.some(b=>b.dataset.sub===name))name=btns[0].dataset.sub;
   btns.forEach(b=>b.setAttribute("aria-pressed",b.dataset.sub===name?"true":"false"));
   document.querySelectorAll(`.sub[data-group="${g}"]`).forEach(el=>el.hidden=el.dataset.sub!==name);ls.set("sub-"+g,name)}
 document.querySelectorAll(".subnav").forEach(n=>{const g=n.dataset.group;n.addEventListener("click",e=>{const b=e.target.closest("button");if(b)showSub(g,b.dataset.sub)});showSub(g,ls.get("sub-"+g,""))});
+linked();
 // Only a real Vinted address may become a link.
 function vintedLink(v){try{const u=new URL(/^https?:/i.test(v)?v:"https://"+v);return /^https?:$/.test(u.protocol)&&/(^|\.)vinted\.[a-z]{2,3}(\.[a-z]{2})?$/.test(u.hostname)?"https://"+u.host+u.pathname:""}catch(e){return""}}
 function goSub(v,g,name){location.hash=v;if(g)showSub(g,name)}
@@ -724,7 +732,9 @@ function renderHome(){
   S.todos.filter(t=>!t.done&&t.due&&t.due<=today).forEach(t=>L(`To-do ${t.due<today?"overdue":"due today"}: ${esc(t.text)}`,"home"));
   // Vinted listings open the Vinted profile, because that's where they get reposted. Everything else opens the list in here.
   const vUrl=vintedLink(S.settings.vintedUrl),byAge=n.stale.slice().sort((a,b)=>String(a.listed).localeCompare(String(b.listed)));
-  [["Vinted ",byAge.filter(p=>p.platform==="Vinted"),vUrl],["",byAge.filter(p=>p.platform!=="Vinted"),""]].forEach(([w,a,url])=>{if(!a.length)return;
+  // Once the extension has sent the real listings, they replace the Vinted ones typed in here.
+  const live=HubRepost.homeLine();if(live)L(esc(live)+" <u>See which</u>","lego","lego","repost");
+  [["Vinted ",HubRepost.on()?[]:byAge.filter(p=>p.platform==="Vinted"),vUrl],["",byAge.filter(p=>p.platform!=="Vinted"),""]].forEach(([w,a,url])=>{if(!a.length)return;
     const t=`${a.length} ${w}listing${a.length>1?"s":""} up for 30+ days. Repost or drop the price, starting with ${esc(a[0].name)}.`;
     if(url)at.push(`<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;flex:1">${t} <u>Open Vinted</u></a>`);
     else L(t+(w?" <u>Add your Vinted link</u>":""),"lego","lego","stats",w?"vintedUrl":"")});
@@ -1288,9 +1298,9 @@ const TOOLS=[
   w:"Desktop / bricklink-minifig-lookup",zip:"tools/bricklink-minifig-lookup.zip",files:["frame.js","popup.html","popup.js","manifest.json","icon16.png","icon48.png","icon128.png"],dir:"tools/bricklink-minifig-lookup/",
   steps:["Download the zip and unzip it somewhere permanent","Open chrome://extensions and turn on Developer mode","Click Load unpacked and pick the folder","Pin it from the puzzle-piece menu","After editing a file, hit the reload arrow on the extension"],
   note:"Hides BrickLink's header and cookie banner inside the popup. Minifigure numbers only, not sets. On your phone, use the Bricks tab instead."},
- {n:"Vinted Repost Assistant",k:"Chrome extension",v:"0.7.0",st:"Working",d:"Manual reposting for your own Vinted listings. Click Repost on an item, review the scraped data, and it deletes the original and prefills the sell form. You press publish yourself. Use it on items the hub flags as stale.",
-  w:"Desktop / vinted-repost-assistant",zip:"tools/vinted-repost-assistant.zip",files:["README.md","manifest.json","background.js","config.js","content.js","popup.html","popup.js","styles.css"],dir:"tools/vinted-repost-assistant/",
-  steps:["Download the zip and unzip it somewhere permanent","Load unpacked from chrome://extensions","Open one of your own listings and click Repost","Pick the category first so brand, size, condition and color can fill in","Check the draft and publish it yourself"],
+ {n:"Vinted Repost Assistant",k:"Chrome extension",v:"0.9.0",st:"Working",d:"On your Vinted profile it puts a teal outline around every listing that has been up for 30 days or more, with the number of days, and it sends the dates to the Repost tab in here. It also helps you repost them: click Repost on an item, review the scraped data, and it deletes the original and prefills the sell form. You press publish yourself. Use it on items the hub flags as stale.",
+  w:"Desktop / vinted-repost-assistant",zip:"tools/vinted-repost-assistant.zip",files:["README.md","manifest.json","background.js","config.js","content.js","highlight.js","listing-dates.js","popup.html","popup.js","styles.css"],dir:"tools/vinted-repost-assistant/",
+  steps:["Download the zip and unzip it somewhere permanent","Load unpacked from chrome://extensions","Updating: replace the files in the same folder, press the reload arrow on the extension, then reload Vinted","Open your Vinted profile and scroll: the outlined listings are 30+ days old. Scroll to the end so the hub knows all of them","Open one of your own listings and click Repost","Pick the category first so brand, size, condition and color can fill in","Check the draft and publish it yourself"],
   note:"Human-paced on purpose. The account was flagged once by the crosslister test. Space reposts out over the day."},
  {n:"LEGO Crosslister",k:"Flask app",v:"1",st:"On hold",d:"One form and photo upload posts live to eBay through the Sell API and opens Vinted pre-filled for manual publish. The eBay side is confirmed working. The Vinted side is paused after an unusual-activity block during testing.",
   w:"Runs locally on your machine (Flask)",steps:["Start the Flask app on your own machine","Fill in the form and upload photos","Review the Vinted draft and publish it yourself"],note:"Resume once the Vinted block clears. Its files aren't in the hub: they're on your PC."},
@@ -1508,6 +1518,9 @@ HubGym.mount($("gymApp"),{S,put,add,num,toast,edit:$("gymEdit")});
 
 /* ---- Money ---- */
 HubMoney.mount($("moneyApp"),{S,put,add,del,num,eur,esc,toast,localDate,changed:soon});
+
+/* ---- When to repost on Vinted ---- */
+HubRepost.mount($("repostApp"),{esc,eur,toast,link:()=>vintedLink(S.settings.vintedUrl),changed:soon});
 
 /* ---- local store (same API shape as before) ---- */
 const KEY="hub-data-v1";

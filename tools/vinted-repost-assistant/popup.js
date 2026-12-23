@@ -19,6 +19,10 @@ chrome.storage.local.get(["pendingRepost", "bulkJob"], (res) => {
   }
 });
 
+chrome.storage.local.get("hubSync", ({ hubSync }) => {
+  if (hubSync) document.getElementById("hubStatus").textContent = `Hub: ${hubSync.text} (${new Date(hubSync.at).toLocaleString()})`;
+});
+
 document.getElementById("clear").onclick = () => {
   chrome.storage.local.remove("pendingRepost", () => {
     statusEl.textContent = "Cleared.";
