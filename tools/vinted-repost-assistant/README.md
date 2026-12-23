@@ -2,6 +2,12 @@
 
 A click-triggered helper for reposting your own Vinted listings, either one at a time or as a batch. Nothing runs unattended in the background — a batch still requires you to click Publish on each item before it moves to the next.
 
+## Old listings are outlined (v0.8)
+
+On your own profile, every listing that is live and has been up for 30 days or more gets a teal outline and a "Repost · 59 days" label. Drafts, sold, hidden and reserved items are left alone.
+
+The age comes from the photo upload times in the data Vinted's profile page loads anyway, so the extension sends no extra requests for it. If you swap all photos of a listing, its count starts again. The limit is `REPOST_AFTER_DAYS` in `highlight.js`.
+
 ## What's confirmed working (v0.7)
 
 The selectors for title, description, price, photos, brand, size, condition, and color are now based on real `data-testid` attributes checked against a live, logged-in Vinted session — not guessed from markdown-extracted text. Several real bugs got found and fixed this way:
