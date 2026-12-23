@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shorts">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#d01012">
+<title>Shorts timetable</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+<!-- The friend's page: only the shared tabs. Nothing from the private hub is loaded here. -->
+<header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Shorts timetable</h1></div></header>
+<nav id="nav"><a href="#shorts">Shorts</a><a href="#bricks">Bricks</a></nav>
+<main>
+<div id="v-shorts"><section class="wrap" id="shortsApp"></section></div>
+<div id="v-bricks" hidden><section class="wrap" id="bricksApp"></section></div>
+</main>
+<script src="cloud.js"></script>
+<script src="shorts.js"></script>
+<script src="bricks.js"></script>
+<script>
+const route=()=>{const v=location.hash==="#bricks"?"bricks":"shorts";
+  ["shorts","bricks"].forEach(x=>document.getElementById("v-"+x).hidden=x!==v);
+  document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));window.scrollTo(0,0)};
+window.addEventListener("hashchange",route);route();
+HubShorts.mount(document.getElementById("shortsApp"));
+HubBricks.mount(document.getElementById("bricksApp"));
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
