@@ -125,3 +125,4 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
 .picks button{flex:1 0 auto;min-height:44px;padding:0 8px;border-style:dashed;font-size:14px;font-variant-numeric:tabular-nums}
 .picks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-style:solid}
 .slot input,.slot select{font-size:16px;padding:8px}.slot button.p{min-height:44px;font-size:14px}
+.radar{display:block;width:100%;height:calc(100dvh - 230px);min-height:480px;border:0;border-radius:12px;background:var(--card);margin-top:10px}
