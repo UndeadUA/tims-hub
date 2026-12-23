@@ -18,7 +18,7 @@
 <body>
 <header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="ttl"><h1>Tim's Hub</h1><span id="sync">Connecting…</span></div><button id="srchBtn" class="hb" aria-label="Search">Search</button><button id="outBtn" class="hb" hidden>Log out</button></div></header>
 <nav id="nav">
-<a href="#home">Home</a><a href="#shorts">Shorts</a><a href="#bricks">Bricks</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#gym">Gym</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
+<a href="#home">Home</a><a href="#shorts">Shorts</a><a href="#bricks">Bricks</a><a href="#lego">LEGO</a><a href="#money">Money</a><a href="#school">School</a><a href="#gym">Gym</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
 </nav>
 <div id="srch" hidden role="dialog" aria-label="Search"><div class="wrap"><div class="card" style="margin-top:12px"><div class="row"><input id="srchIn" type="search" placeholder="Search LEGO, cards, songs, to-dos, exams…" style="flex:1" autocomplete="off"><button id="srchX">Close</button></div><ul class="list" id="srchOut" style="margin-top:10px"></ul></div></div></div>
 <div id="toast" role="status" hidden><span id="toastMsg"></span><button class="s" id="toastUndo">Undo</button></div>
@@ -370,14 +370,12 @@
   </section>
 </div>
 
-<!-- LIFE -->
-<div id="v-life" class="view" hidden>
+<!-- MONEY: Dad's debt and Revolut drawn by money.js, below it the ledger -->
+<div id="v-money" class="view" hidden>
   <section class="wrap">
-    <h2>Life</h2>
-    <div class="subnav" data-group="life">
-      <button data-sub="money">Money</button><button data-sub="drive">Driving</button><button data-sub="habits">Habits</button>
-    </div>
-    <div class="sub" data-group="life" data-sub="money">
+    <h2 style="margin-bottom:14px">Money</h2>
+    <div id="moneyApp"></div>
+    <h3 style="margin-top:26px">My income and spending</h3>
       <div class="stats" id="mStats" style="margin:10px 0 14px"></div>
       <div class="grid">
         <div class="card">
@@ -415,8 +413,17 @@
           <ul class="list" id="mList"></ul>
         </div>
       </div>
+  </section>
+</div>
+
+<!-- LIFE -->
+<div id="v-life" class="view" hidden>
+  <section class="wrap">
+    <h2>Life</h2>
+    <div class="subnav" data-group="life">
+      <button data-sub="drive">Driving</button><button data-sub="habits">Habits</button>
     </div>
-    <div class="sub" data-group="life" data-sub="drive" hidden>
+    <div class="sub" data-group="life" data-sub="drive">
       <div class="stats" id="dStats" style="margin:10px 0 14px"></div>
       <div class="grid">
         <div class="card">
@@ -623,6 +630,7 @@
 <script src="shorts.js"></script>
 <script src="bricks.js"></script>
 <script src="gym.js"></script>
+<script src="money.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -636,13 +644,13 @@ const parseDay=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Dat
 const daysBetween=(a,b)=>Math.round((parseDay(b)-parseDay(a))/864e5);
 const ls={get(k,d){try{const v=localStorage.getItem("hub-"+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("hub-"+k,v)}catch(e){}}};
 
-const COLL=["hunt","todos","lego","grades","practice","study","money","habits","workouts","gymplan","gymdays","exams","cards","drive","theory","songs","game"];
+const COLL=["hunt","todos","lego","grades","practice","study","money","debts","habits","workouts","gymplan","gymdays","exams","cards","drive","theory","songs","game"];
 const S={settings:{}};COLL.forEach(c=>S[c]=[]);
 let db=null;
 function notice(m){$("notice").hidden=!m;$("noticeText").textContent=m||""}
 
 /* ---- routing ---- */
-const VIEWS=["home","shorts","bricks","lego","school","gym","life","guitar","tools"];
+const VIEWS=["home","shorts","bricks","lego","money","school","gym","life","guitar","tools"];
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
   VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
@@ -654,7 +662,7 @@ function showSub(g,name){const btns=[...document.querySelectorAll(`.subnav[data-
   btns.forEach(b=>b.setAttribute("aria-pressed",b.dataset.sub===name?"true":"false"));
   document.querySelectorAll(`.sub[data-group="${g}"]`).forEach(el=>el.hidden=el.dataset.sub!==name);ls.set("sub-"+g,name)}
 document.querySelectorAll(".subnav").forEach(n=>{const g=n.dataset.group;n.addEventListener("click",e=>{const b=e.target.closest("button");if(b)showSub(g,b.dataset.sub)});showSub(g,ls.get("sub-"+g,""))});
-function goSub(v,g,name){location.hash=v;showSub(g,name)}
+function goSub(v,g,name){location.hash=v;if(g)showSub(g,name)}
 
 /* ---- data helpers ---- */
 function add(col,data){if(!db){return Promise.resolve()}return db.collection(col).add(Object.assign({createdAt:Date.now()},data)).catch(e=>notice("Could not save: "+(e.message||e)))}
@@ -689,12 +697,13 @@ function renderHome(){
   const n=legoNums(),abi=S.settings.abiDate,today=localDate();
   const abiTxt=abi?Math.max(0,daysBetween(today,abi))+" days":"Set date";
   const due=dueCards("").length,nextEx=S.exams.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+(S.settings.salesGoal?stat(Math.round(n.sold.filter(p=>String(p.date||"").startsWith(today.slice(0,7))).reduce((t,p)=>t+(p.sold||0),0)/S.settings.salesGoal*100)+"%","of "+eur(S.settings.salesGoal)+" sales goal"):stat(String(n.held.length),"LEGO items held"))+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"");
+  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+(S.settings.salesGoal?stat(Math.round(n.sold.filter(p=>String(p.date||"").startsWith(today.slice(0,7))).reduce((t,p)=>t+(p.sold||0),0)/S.settings.salesGoal*100)+"%","of "+eur(S.settings.salesGoal)+" sales goal"):stat(String(n.held.length),"LEGO items held"))+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"")+(HubMoney.homeStat()?stat(...HubMoney.homeStat()):"");
   const open=S.todos.filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(-5);
   const dueTxt=t=>{if(!t.due||t.done)return"";const k=daysBetween(today,t.due);return ` <span class="pill" style="${k<0?"background:var(--red);color:#fff":""}">${k<0?(-k)+"d late":k===0?"today":k===1?"tomorrow":parseDay(t.due).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}</span>`};
   $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}${dueTxt(t)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
   const at=[],L=(txt,v,g,sub)=>at.push(`<a href="#${v}" data-gv="${v}" data-gg="${g||""}" data-gs="${sub||""}" style="color:inherit;text-decoration:none;flex:1">${txt}</a>`);
   S.exams.filter(x=>x.date>=today&&daysBetween(today,x.date)<=7).sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{const k=daysBetween(today,x.date);L(`<b>${esc(x.subject)} ${esc(x.kind)}</b> ${k===0?"today":k===1?"tomorrow":"in "+k+" days"}${x.topics?": "+esc(x.topics):""}`,"school","school","exams")});
+  const bankLine=HubMoney.homeLine();if(bankLine)L(esc(bankLine),"money");
   const gymLine=HubGym.todayLine();if(gymLine)L(esc(gymLine),"gym");
   if(due)L(`${due} flashcards due for review.`,"school","school","cards");
   S.todos.filter(t=>!t.done&&t.due&&t.due<=today).forEach(t=>L(`To-do ${t.due<today?"overdue":"due today"}: ${esc(t.text)}`,"home"));
@@ -703,7 +712,7 @@ function renderHome(){
     if(a.length>=30||r>=2000)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Past the DAC7 limit, so ${pl} reports you. Keep buy receipts.`,"lego","lego","tax");
     else if(a.length>=24||r>=1600)L(`${pl}: ${a.length} sales, ${eur(r)} this year. Close to the reporting limit.`,"lego","lego","tax")});
   const miss=n.sold.filter(p=>typeof p.buy!=="number").length;if(miss)L(`${miss} sales have no buy price, so their profit is unknown.`,"lego","lego","stock");
-  const B=S.settings.budgets||{},mo=today.slice(0,7);Object.keys(B).forEach(c=>{const v=S.money.filter(m=>m.who==="me"&&m.type==="out"&&m.cat===c&&String(m.date).startsWith(mo)).reduce((t,m)=>t+m.amt,0);if(v>B[c])L(`Over your ${esc(c)} budget: ${eur(v)} of ${eur(B[c])}.`,"life","life","money")});
+  const B=S.settings.budgets||{},mo=today.slice(0,7);Object.keys(B).forEach(c=>{const v=S.money.filter(m=>m.who==="me"&&m.type==="out"&&m.cat===c&&String(m.date).startsWith(mo)).reduce((t,m)=>t+m.amt,0);if(v>B[c])L(`Over your ${esc(c)} budget: ${eur(v)} of ${eur(B[c])}.`,"money")});
   if(!practicedToday()&&h>=15)L("No guitar practice logged today.","guitar","guitar","play");
   const lb=ls.get("lastBackup","");if(COLL.some(c=>S[c].length)&&(!lb||daysBetween(lb,today)>=14))L(lb?`Last backup was ${daysBetween(lb,today)} days ago. Export one now.`:"You haven't made a backup on this device yet.","tools","tools","set");
   $("attn").innerHTML=at.map(x=>`<li>${x}</li>`).join("")||`<li class="muted">All clear.</li>`;
@@ -1395,7 +1404,7 @@ $("srchIn").addEventListener("input",()=>{const q=$("srchIn").value.trim().toLow
   S.exams.filter(x=>hit(x.subject)||hit(x.topics)).forEach(x=>R.push(["Exam",x.subject+" "+x.kind,x.date+(x.topics?" · "+x.topics:""),()=>goSub("school","school","exams")]));
   S.songs.filter(x=>hit(x.title)||hit(x.artist)).forEach(x=>R.push(["Song",x.title,(x.artist||"")+" · "+x.status,()=>goSub("guitar","guitar","songs")]));
   S.todos.filter(t=>hit(t.text)).forEach(t=>R.push(["To-do",t.text,t.done?"done":"open",()=>{location.hash="home"}]));
-  S.money.filter(m=>hit(m.note)||hit(m.cat)).slice(0,5).forEach(m=>R.push(["Money",`${m.type==="in"?"+":"−"}${eur(m.amt)} ${m.cat}`,m.date+(m.note?" · "+m.note:""),()=>goSub("life","life","money")]));
+  S.money.filter(m=>hit(m.note)||hit(m.cat)).slice(0,5).forEach(m=>R.push(["Money",`${m.type==="in"?"+":"−"}${eur(m.amt)} ${m.cat}`,m.date+(m.note?" · "+m.note:""),()=>{location.hash="money"}]));
   S.game.filter(g=>hit(g.title)).forEach(g=>R.push(["Game",g.title,g.status,()=>goSub("tools","tools","game")]));
   TOOLS.filter(t=>hit(t.n)||hit(t.d)).forEach(t=>R.push(["Tool",t.n,t.k,()=>goSub("tools","tools","mine")]));
   srchR=R;$("srchOut").innerHTML=R.map((r,i)=>`<li data-sr="${i}"><span><span class="pill">${esc(r[0])}</span> <b>${esc(r[1])}</b><br><small class="muted">${esc(r[2])}</small></span></li>`).join("")||`<li class="muted">Nothing found.</li>`});
@@ -1416,7 +1425,7 @@ $("exRows").addEventListener("click",e=>{const id=e.target.dataset.explan;if(!id
   put("exams",id,Object.assign(strip(x),{planned:true}));toast(`Added ${n} review to-dos.`,false)});
 
 /* ---- render all ---- */
-const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits()},gym:()=>{HubGym.render();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},money:()=>{HubMoney.render();renderMoney()},life:()=>{renderDrive();renderHabits()},gym:()=>{HubGym.render();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
@@ -1429,6 +1438,9 @@ HubBricks.mount($("bricksApp"),{
 
 /* ---- Gym schedule ---- */
 HubGym.mount($("gymApp"),{S,put,add,num,toast,edit:$("gymEdit")});
+
+/* ---- Money ---- */
+HubMoney.mount($("moneyApp"),{S,put,add,del,num,eur,esc,toast,localDate,changed:soon});
 
 /* ---- local store (same API shape as before) ---- */
 const KEY="hub-data-v1";

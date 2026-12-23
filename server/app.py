@@ -17,11 +17,13 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 
 from flask import Flask, Response, abort, g, jsonify, redirect, request, send_from_directory
+
+import bank
 
 SITE = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("HUB_DATA", SITE / ".hub-data"))
@@ -53,6 +55,9 @@ create table if not exists slots (id text primary key, owner text not null, star
   title text not null, platforms text not null, done integer not null default 0);
 create table if not exists buffer_posts (id text primary key, service text not null, due_at integer not null,
   status text not null, body text not null);
+-- The owner's bank transactions, read through Enable Banking. Only what counts for the debt is copied to docs.
+create table if not exists bank_tx (id text primary key, day text not null, cents integer not null, currency text not null,
+  name text not null, note text not null);
 """
 
 
@@ -437,6 +442,187 @@ def buffer_key():
     return jsonify(ok=True)
 
 
+# ---------------------------------------------------------------- Revolut, reading only, for the owner alone
+
+BANK_KEYS = ("bank_app", "bank_state", "bank_session")      # never sent to a page, never in a backup
+BANK_EVERY = 6 * 3600                                       # banks allow about 4 checks a day while the owner is away
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def count_payments(d):
+    """Copies payments from the father into the debt list. An entry the owner deleted keeps its row, so it stays out."""
+    rule = meta("bank_rule") or {}
+    if not rule.get("name"):
+        return
+    rev = d.execute("select coalesce(max(rev),0) from docs").fetchone()[0]
+    for t in d.execute("select * from bank_tx where cents>0 and currency='EUR' and day>=? order by day", (rule["since"],)).fetchall():
+        if bank.is_from(t, rule["name"]):
+            item = {"type": "paid", "amt": t["cents"] / 100, "date": t["day"], "note": t["note"] or t["name"], "src": "bank",
+                    "createdAt": int(time.time() * 1000)}
+            rev += d.execute("insert or ignore into docs values ('debts',?,?,?)",
+                             ("bank-" + t["id"], json.dumps(item, ensure_ascii=False), rev + 1)).rowcount
+
+
+def bank_sync(online=None):
+    """Fetches what is new. Problems end up in bank_error, where the page shows them."""
+    if not bank.lock.acquire(blocking=False):
+        return
+    try:
+        keys, session = meta("bank_app"), meta("bank_session")
+        if not keys or not session:
+            return
+        set_meta("bank_try", time.time())
+        last = meta("bank_at")
+        since = (date.fromtimestamp(last) - timedelta(days=10) if last else date.today() - timedelta(days=89)).isoformat()
+        rows, balances = [], []
+        for a in session["accounts"]:
+            tx, balance = bank.read(keys, a, since, online)
+            rows += tx
+            if balance:
+                balances.append(balance)
+        with Write() as d:
+            if (meta("bank_session") or {}).get("id") != session["id"]:     # disconnected in the meantime
+                return
+            d.executemany("insert or ignore into bank_tx values (:id,:day,:cents,:currency,:name,:note)", rows)
+            d.execute("delete from bank_tx where day<?", ((date.today() - timedelta(days=400)).isoformat(),))
+            count_payments(d)
+            set_meta("bank_balances", balances)
+            set_meta("bank_at", time.time())
+            set_meta("bank_error", None)
+    except bank.BankError as x:
+        set_meta("bank_error", {"text": str(x), "ended": x.ended})
+    except (KeyError, TypeError, ValueError, AttributeError):
+        set_meta("bank_error", {"text": "Enable Banking's answer has changed, so it can't be read.", "ended": False})
+    finally:
+        bank.lock.release()
+
+
+def bank_loop():
+    while True:
+        try:
+            with app.app_context():
+                if time.time() - meta("bank_try", 0) >= BANK_EVERY:
+                    bank_sync()
+        except Exception as x:                              # one bad round must not end the checks for good
+            print("bank check failed:", type(x).__name__, file=sys.stderr, flush=True)
+        time.sleep(300)
+
+
+@app.get("/hub/api/bank")
+@owner_only
+def bank_info():
+    session, error = meta("bank_session"), meta("bank_error")
+    return jsonify(
+        app=bool(meta("bank_app")), connected=bool(session), until=session and session["until"], at=meta("bank_at"),
+        tried=meta("bank_try", 0), error=error, rule=meta("bank_rule"), balances=meta("bank_balances", []) if session else [],
+        tx=[dict(t) for t in db().execute("select * from bank_tx order by day desc, rowid desc limit 200")])
+
+
+@app.put("/hub/api/bank/app")
+@owner_only
+def bank_app():
+    j = body(dict)
+    id_, key = j.get("id"), j.get("key")
+    if not isinstance(id_, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", id_.strip()):
+        abort(400, "That isn't an application ID. It looks like 1a2b3c4d-....")
+    if not isinstance(key, str) or len(key) > 10000 or "PRIVATE KEY" not in key:
+        abort(400, "That isn't the key file. Pick the .pem file that Enable Banking gave you.")
+    keys = {"id": id_.strip().lower(), "key": key}
+    try:
+        bank.call(keys, "/application")
+    except bank.BankError as x:
+        return jsonify(error=str(x)), 502
+    set_meta("bank_app", keys)
+    return jsonify(ok=True)
+
+
+@app.post("/hub/api/bank/connect")
+@owner_only
+def bank_connect():
+    keys = meta("bank_app")
+    if not keys:
+        abort(400, "Save the application ID and key first.")
+    state = secrets.token_urlsafe(32)
+    back = f"{request.headers.get('X-Forwarded-Proto', 'http')}://{request.host}/hub/api/bank/callback"
+    try:
+        url = bank.start(keys, state, back)
+    except bank.BankError as x:
+        return jsonify(error=str(x)), 502
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return jsonify(error="Enable Banking's answer has changed, so it can't be read."), 502
+    set_meta("bank_state", {"state": state, "at": time.time()})
+    return jsonify(url=url)
+
+
+@app.get("/hub/api/bank/callback")
+def bank_callback():
+    """Revolut sends the owner back here, on a phone maybe in another browser without the login cookie. So the proof is
+    the secret state instead: only the owner can start this, it works once and for 30 minutes. It shows no data."""
+    with Write() as d:
+        want = meta("bank_state") or {}
+        ok = secrets.compare_digest(want.get("state", "-").encode(), request.args.get("state", "").encode())
+        ok = ok and time.time() - want.get("at", 0) < 1800
+        if ok:
+            d.execute("delete from meta where k='bank_state'")
+    if not ok:
+        return "This link is no longer valid. Open the Money tab and connect again.", 400, {"Content-Type": "text/plain; charset=utf-8"}
+    try:
+        if not request.args.get("code"):
+            raise bank.BankError("Revolut wasn't connected, because the permission was cancelled or refused.")
+        session = bank.finish(meta("bank_app"), request.args["code"])
+        with Write():
+            set_meta("bank_session", session)
+            set_meta("bank_error", None)
+            set_meta("bank_try", 0)
+    except bank.BankError as x:
+        set_meta("bank_error", {"text": str(x), "ended": False})
+    except (KeyError, TypeError, ValueError, AttributeError):
+        set_meta("bank_error", {"text": "Enable Banking's answer has changed, so it can't be read.", "ended": False})
+    return redirect("/hub/#money")
+
+
+@app.post("/hub/api/bank/sync")
+@owner_only
+def bank_now():
+    if time.time() - meta("bank_try", 0) >= 60:
+        # These say that the owner is looking right now, so the check doesn't use up one of the daily ones.
+        bank_sync({"Psu-Ip-Address": request.headers.get("X-Forwarded-For", request.remote_addr).split(",")[-1].strip(),
+                   "Psu-User-Agent": request.headers.get("User-Agent", "browser")[:300]})
+    return jsonify(ok=True)
+
+
+@app.put("/hub/api/bank/rule")
+@owner_only
+def bank_rule():
+    j = body(dict)
+    name, since = j.get("name"), j.get("since")
+    if not isinstance(name, str) or len(name) > 80 or not isinstance(since, str) or not DAY.fullmatch(since):
+        abort(400, "That name or date can't be saved.")
+    if name.strip() and len(bank.words(name)) < 2:
+        abort(400, "Enter the first name and surname, so nobody else's payments count.")
+    with Write() as d:
+        set_meta("bank_rule", {"name": name.strip(), "since": since})
+        count_payments(d)
+    return jsonify(ok=True)
+
+
+@app.delete("/hub/api/bank")
+@owner_only
+def bank_off():
+    """Forgets the permission, the key and the transactions. What already counted for the debt stays."""
+    keys, session = meta("bank_app"), meta("bank_session")
+    with Write() as d:
+        d.execute("delete from meta where k like 'bank\\_%' escape '\\'")
+        d.execute("delete from bank_tx")
+    told = True
+    if keys and session:
+        try:
+            bank.forget(keys, session)
+        except bank.BankError:
+            told = False
+    return jsonify(ok=True, told=told)
+
+
 # ---------------------------------------------------------------- backups
 
 @app.get("/hub/api/backup")
@@ -471,6 +657,7 @@ def write_backup():
     with closing(connect()) as src, closing(sqlite3.connect(tmp)) as dst:
         src.backup(dst)
         dst.execute("delete from meta where k='buffer_key'")
+        dst.executemany("delete from meta where k=?", [(k,) for k in BANK_KEYS])
         dst.commit()
         dst.execute("vacuum")
         if dst.execute("pragma integrity_check").fetchone()[0] != "ok":
@@ -488,4 +675,5 @@ if __name__ == "__main__":
         write_backup()
     else:
         from waitress import serve
+        threading.Thread(target=bank_loop, daemon=True).start()
         serve(app, host="127.0.0.1", port=PORT, threads=8, ident=None)
