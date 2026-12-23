@@ -1,4 +1,4 @@
-const C="hub-v4";const FILES=["./","index.html","crew.html","hub.css","server.js","sync.js","shorts.js","bricks.js","manifest.json","icon-180.png","icon-192.png","icon-512.png"];
+const C="hub-v5";const FILES=["./","index.html","crew.html","hub.css","server.js","sync.js","shorts.js","bricks.js","gym.js","manifest.json","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 // Network first so updates arrive, but give up after 2.5 s and use the cached copy, so the app opens fast on a weak signal.

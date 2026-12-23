@@ -18,7 +18,7 @@
 <body>
 <header><div class="wrap"><div class="studs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Tim's Hub</h1><button id="srchBtn" aria-label="Search" style="background:transparent;border-color:rgba(255,255,255,.5);color:#fff">Search</button><span id="sync" class="muted" style="color:#fff">Connecting…</span></div></header>
 <nav id="nav">
-<a href="#home">Home</a><a href="#shorts">Shorts</a><a href="#bricks">Bricks</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
+<a href="#home">Home</a><a href="#shorts">Shorts</a><a href="#bricks">Bricks</a><a href="#lego">LEGO</a><a href="#school">School</a><a href="#gym">Gym</a><a href="#life">Life</a><a href="#guitar">Guitar</a><a href="#tools">Tools</a>
 </nav>
 <div id="srch" hidden role="dialog" aria-label="Search"><div class="wrap"><div class="card" style="margin-top:12px"><div class="row"><input id="srchIn" type="search" placeholder="Search LEGO, cards, songs, to-dos, exams…" style="flex:1" autocomplete="off"><button id="srchX">Close</button></div><ul class="list" id="srchOut" style="margin-top:10px"></ul></div></div></div>
 <div id="toast" role="status" hidden><span id="toastMsg"></span><button class="s" id="toastUndo">Undo</button></div>
@@ -350,12 +350,32 @@
   </section>
 </div>
 
+<!-- GYM: schedule and program drawn by gym.js -->
+<div id="v-gym" class="view" hidden>
+  <section class="wrap gstack">
+    <h2>Gym</h2>
+    <div id="gymApp"></div>
+    <div class="card">
+      <h3>Gym log</h3>
+      <form id="wForm" class="f">
+        <label>Exercise<input id="w_ex" list="exList" required autocomplete="off"></label>
+        <label>Weight (kg)<input id="w_kg" inputmode="decimal"></label>
+        <label>Sets × reps<input id="w_sr" placeholder="3×8" autocomplete="off"></label>
+        <label>&nbsp;<button class="p">Log</button></label>
+      </form>
+      <datalist id="exList"></datalist>
+      <div id="wOut" style="margin-top:12px"></div>
+    </div>
+    <div id="gymEdit"></div>
+  </section>
+</div>
+
 <!-- LIFE -->
 <div id="v-life" class="view" hidden>
   <section class="wrap">
     <h2>Life</h2>
     <div class="subnav" data-group="life">
-      <button data-sub="money">Money</button><button data-sub="drive">Driving</button><button data-sub="habits">Habits</button><button data-sub="gym">Gym</button>
+      <button data-sub="money">Money</button><button data-sub="drive">Driving</button><button data-sub="habits">Habits</button>
     </div>
     <div class="sub" data-group="life" data-sub="money">
       <div class="stats" id="mStats" style="margin:10px 0 14px"></div>
@@ -432,19 +452,6 @@
         <h3>Habits</h3>
         <form id="hForm" class="row"><input id="hIn" placeholder="New habit, e.g. 10k steps" style="flex:1" autocomplete="off"><button class="p">Add</button></form>
         <ul class="list" id="hList" style="margin-top:10px"></ul>
-      </div>
-    </div>
-    <div class="sub" data-group="life" data-sub="gym" hidden>
-      <div class="card" style="margin-top:10px">
-        <h3>Gym log</h3>
-        <form id="wForm" class="f">
-          <label>Exercise<input id="w_ex" list="exList" required autocomplete="off"></label>
-          <label>Weight (kg)<input id="w_kg" inputmode="decimal"></label>
-          <label>Sets × reps<input id="w_sr" placeholder="3×8" autocomplete="off"></label>
-          <label>&nbsp;<button class="p">Log</button></label>
-        </form>
-        <datalist id="exList"></datalist>
-        <div id="wOut" style="margin-top:12px"></div>
       </div>
     </div>
   </section>
@@ -615,6 +622,7 @@
 <script src="sync.js"></script>
 <script src="shorts.js"></script>
 <script src="bricks.js"></script>
+<script src="gym.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -628,13 +636,13 @@ const parseDay=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Dat
 const daysBetween=(a,b)=>Math.round((parseDay(b)-parseDay(a))/864e5);
 const ls={get(k,d){try{const v=localStorage.getItem("hub-"+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("hub-"+k,v)}catch(e){}}};
 
-const COLL=["hunt","todos","lego","grades","practice","study","money","habits","workouts","exams","cards","drive","theory","songs","game"];
+const COLL=["hunt","todos","lego","grades","practice","study","money","habits","workouts","gymplan","gymdays","exams","cards","drive","theory","songs","game"];
 const S={settings:{}};COLL.forEach(c=>S[c]=[]);
 let db=null;
 function notice(m){$("notice").hidden=!m;$("noticeText").textContent=m||""}
 
 /* ---- routing ---- */
-const VIEWS=["home","shorts","bricks","lego","school","life","guitar","tools"];
+const VIEWS=["home","shorts","bricks","lego","school","gym","life","guitar","tools"];
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
   VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
@@ -687,6 +695,7 @@ function renderHome(){
   $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}${dueTxt(t)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
   const at=[],L=(txt,v,g,sub)=>at.push(`<a href="#${v}" data-gv="${v}" data-gg="${g||""}" data-gs="${sub||""}" style="color:inherit;text-decoration:none;flex:1">${txt}</a>`);
   S.exams.filter(x=>x.date>=today&&daysBetween(today,x.date)<=7).sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{const k=daysBetween(today,x.date);L(`<b>${esc(x.subject)} ${esc(x.kind)}</b> ${k===0?"today":k===1?"tomorrow":"in "+k+" days"}${x.topics?": "+esc(x.topics):""}`,"school","school","exams")});
+  const gymLine=HubGym.todayLine();if(gymLine)L(esc(gymLine),"gym");
   if(due)L(`${due} flashcards due for review.`,"school","school","cards");
   S.todos.filter(t=>!t.done&&t.due&&t.due<=today).forEach(t=>L(`To-do ${t.due<today?"overdue":"due today"}: ${esc(t.text)}`,"home"));
   const st=n.stale.length;if(st)L(`${st} listing${st>1?"s":""} up for 30+ days. Repost or drop the price, starting with ${esc(n.stale.sort((a,b)=>String(a.listed).localeCompare(String(b.listed)))[0].name)}.`,"lego","lego","stats");
@@ -1272,7 +1281,7 @@ $("qaForm").addEventListener("submit",e=>{e.preventDefault();const k=$("qaKind")
 function renderWeek(){const today=localDate(),wk=Date.now()-7*864e5,in7=d=>d&&daysBetween(d,today)<7&&daysBetween(d,today)>=0;
   const sold=S.lego.filter(p=>p.status==="Sold"&&in7(p.date)),spent=S.money.filter(m=>m.who==="me"&&m.type==="out"&&in7(m.date)).reduce((t,m)=>t+m.amt,0);
   const study=S.study.filter(x=>x.createdAt>wk).reduce((t,x)=>t+x.minutes,0),gtr=S.practice.filter(p=>in7(p.day)).reduce((t,p)=>t+p.minutes,0);
-  const gym=new Set(S.workouts.filter(w=>in7(w.day)).map(w=>w.day)).size,drv=S.drive.filter(d=>in7(d.date)&&d.kind!=="Theory").length;
+  const gym=new Set(S.workouts.map(w=>w.day).concat(S.gymdays.filter(g=>g.done).map(g=>g.id)).filter(in7)).size,drv=S.drive.filter(d=>in7(d.date)&&d.kind!=="Theory").length;
   const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min";
   const rows=[["LEGO sold",sold.length?`${sold.length} · ${eur(sold.reduce((t,p)=>t+p.sold,0))}`:"0"],["Studied",hm(study)],["Guitar",hm(gtr)],["Gym days",String(gym)],["I spent",eur(spent)]];
   if(S.drive.length)rows.push(["Driving lessons",String(drv)]);
@@ -1407,7 +1416,7 @@ $("exRows").addEventListener("click",e=>{const id=e.target.dataset.explan;if(!id
   put("exams",id,Object.assign(strip(x),{planned:true}));toast(`Added ${n} review to-dos.`,false)});
 
 /* ---- render all ---- */
-const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},life:()=>{renderMoney();renderDrive();renderHabits()},gym:()=>{HubGym.render();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
@@ -1417,6 +1426,9 @@ HubShorts.mount($("shortsApp"),{friendPage:"crew.html"});
 HubBricks.mount($("bricksApp"),{
   stock:r=>{goSub("lego","lego","stock");fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.id;$("l_name").focus()},
   hunt:r=>add("hunt",{name:r.name||r.id,ref:r.id,sell:null})});
+
+/* ---- Gym schedule ---- */
+HubGym.mount($("gymApp"),{S,put,add,num,toast,edit:$("gymEdit")});
 
 /* ---- local store (same API shape as before) ---- */
 const KEY="hub-data-v1";
