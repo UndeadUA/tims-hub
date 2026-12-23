@@ -1411,6 +1411,12 @@ function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
 
+/* ---- Shorts timetable and brick search ---- */
+HubShorts.mount($("shortsApp"),{friendPage:"crew.html"});
+HubBricks.mount($("bricksApp"),{
+  stock:r=>{goSub("lego","lego","stock");fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.id;$("l_name").focus()},
+  hunt:r=>add("hunt",{name:r.name||r.id,ref:r.id,sell:null})});
+
 /* ---- local store (same API shape as before) ---- */
 const KEY="hub-data-v1";
 let DATA={};try{DATA=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){DATA={}}
@@ -1431,12 +1437,6 @@ db={
 $("sync").textContent="";
 COLL.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));soon()}));
 db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};soon()});
-
-/* ---- Shorts timetable and brick search ---- */
-HubShorts.mount($("shortsApp"),{friendPage:"crew.html"});
-HubBricks.mount($("bricksApp"),{
-  stock:r=>{goSub("lego","lego","stock");fillForm(null);$("l_name").value=r.name||"";$("l_ref").value=r.id;$("l_name").focus()},
-  hunt:r=>add("hunt",{name:r.name||r.id,ref:r.id,sell:null})});
 
 /* ---- backup ---- */
 const bkText=()=>JSON.stringify({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA});
