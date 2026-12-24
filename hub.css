@@ -4,7 +4,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
 h2{font-size:34px}h3{font-size:20px;margin-bottom:10px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
@@ -16,11 +16,21 @@ header h1{font-size:26px}
 @media(max-width:400px){header .wrap{gap:8px}header h1{font-size:22px}.hb{padding:0 9px}}
 .studs{width:30px;height:30px;background:var(--yel);border-radius:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px}
 .studs i{background:#e6c000;border-radius:50%}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom,0)}
-nav a{flex:1;max-width:160px;text-align:center;padding:12px 2px;color:var(--soft);text-decoration:none;font-weight:600;font-size:14px;border-top:3px solid transparent;min-height:52px}
-nav a[aria-current=page]{color:var(--ink);border-top-color:var(--red)}
-@media(min-width:900px){nav{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line)}body{padding-bottom:40px}nav a{border-top:0;border-bottom:3px solid transparent}nav a[aria-current=page]{border-bottom-color:var(--red)}}
+/* Main tabs: they stay at the top while the page scrolls, and the open one is a yellow brick with studs.
+   On a phone the ten tabs take two rows. --nav is the height of the bar, so jumps inside a page don't end under it. */
+:root{--nav:119px}
+:root.few{--nav:65px}
+html{scroll-padding-top:calc(var(--nav) + 8px + env(safe-area-inset-top,0px))}
+/* Keeps the header's red behind the iPhone's clock and battery once the header has scrolled away. */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--red);z-index:6}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;height:var(--nav);background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 4px;padding:10px max(6px,calc((100% - 1100px)/2)) 8px;align-content:start}
+nav a{position:relative;display:grid;place-items:center;height:46px;border-radius:5px;color:var(--ink);text-decoration:none;font-weight:600;font-size:16px;white-space:nowrap}
+nav a[aria-current=page]{background:var(--yel);color:var(--yink);box-shadow:inset 0 -4px #e6c000}
+nav a[aria-current=page]::before{content:"";position:absolute;left:50%;bottom:100%;width:48px;height:6px;transform:translateX(-50%);background:linear-gradient(90deg,#e6c000 12px,transparent 12px) 0 0/18px 100%}
+.few nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:640px){:root{--nav:65px}nav{grid-template-columns:repeat(10,minmax(0,1fr))}}
 section{padding:22px 0}
+section.wrap{padding-block:16px}
 .hero{background:var(--yel);color:var(--yink);padding:26px 0}
 .hero h2{font-size:clamp(32px,6vw,52px)}
 .hero p{margin:6px 0 0;font-size:17px}
@@ -59,13 +69,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration-color:var(--red)}
 .links small{display:block;font-weight:400;color:var(--soft)}
 .btnlink{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;background:var(--red);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 #toast[hidden]{display:none}
 #srch{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);padding-top:env(safe-area-inset-top,0);overflow:auto}
 #srchOut li{cursor:pointer}
 .fret svg text{font-size:10px;font-family:Inter,sans-serif}
 #toast button{background:transparent;color:var(--yel);border-color:transparent}
-@media(min-width:900px){#toast{bottom:24px}}
 .pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--yel);color:#111;white-space:nowrap}
 .subnav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
@@ -99,7 +108,6 @@ input.inl{min-height:36px;padding:4px 8px;width:90px}
 input.tick{width:22px;height:22px;min-height:22px;padding:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Shorts timetable and Bricks tabs, also used by crew.html */
-@media(max-width:560px){#nav a{font-size:12px;padding-inline:0;letter-spacing:-.01em}}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:12px}
 .day{background:var(--card);border-radius:10px;padding:8px;display:grid;gap:6px;align-content:start;min-height:110px}
 .day.today{outline:2px solid var(--red)}
@@ -137,10 +145,7 @@ ul.list li.gex input{width:66px;flex:none;min-height:44px;font-size:16px;text-al
 .gday{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,.8fr);gap:8px;align-items:center;margin-bottom:6px}
 .gchk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);min-height:44px}
 .gchk input{width:20px;height:20px;min-height:20px;flex:none}
-@media(max-width:560px){#nav a{font-size:11.5px}}
-@media(max-width:380px){#nav a{font-size:10.5px}}
 .radar{display:block;width:100%;height:calc(100dvh - 230px);min-height:480px;border:0;border-radius:12px;background:var(--card);margin-top:10px}
 /* buy prices of past sales */
-#costCard{scroll-margin-top:64px}
 #costSplit label,#costSplit .muted{color:#333}
 @media(max-width:560px){#costCard th,#costCard td{padding-inline:4px}#costCard input.inl{width:66px}#costCard td:nth-child(2){overflow-wrap:anywhere}}
