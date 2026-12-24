@@ -5,7 +5,9 @@ Serves the hub under /hub/ and keeps its data in SQLite. It has no login of its 
 BrickRadar, which runs next to it, who the login cookie belongs to. The owner gets the whole hub, everyone else
 gets crew.html and the timetable. That is checked here for every request, not just hidden in the page.
 """
+import base64
 import hashlib
+import html
 import json
 import os
 import re
@@ -15,6 +17,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
@@ -24,6 +27,7 @@ from pathlib import Path
 from flask import Flask, Response, abort, g, jsonify, redirect, request, send_from_directory
 
 import bank
+import claude
 import push
 import repost
 
@@ -65,6 +69,9 @@ create table if not exists vinted (id text primary key, title text not null, cen
   live integer not null, likes integer not null, views integer not null, seen integer not null, reposts integer not null, done_at integer);
 -- The owner's devices that get notifications.
 create table if not exists push_devices (endpoint text primary key, site text not null);
+-- What Claude may use to reach the schedule: one-time codes, short access keys and longer refresh keys, as hashes only.
+create table if not exists claude_keys (hash text primary key, kind text not null, uid text not null, until integer not null,
+  challenge text not null default '', back text not null default '');
 """
 
 
@@ -183,18 +190,22 @@ def same_site_only():
     """Another website must not be able to change anything with a logged-in visitor's cookie."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
+    # Claude's servers call these. They never look at the login cookie, only at keys that Claude sends itself.
+    if request.path in ("/hub/mcp", "/hub/oauth/token", "/hub/oauth/register"):
+        return
     site, origin = request.headers.get("Sec-Fetch-Site"), request.headers.get("Origin")
     # Browsers don't let a website claim this origin, so the listing dates can only come from an installed extension.
     if request.path == "/hub/api/vinted" and (origin or "").startswith("chrome-extension://") and request.is_json:
         return
-    if (site and site != "same-origin") or (origin and origin.split("://")[-1] != request.host) or not request.is_json:
+    if (site and site != "same-origin") or (origin and origin.split("://")[-1] != request.host) \
+            or not (request.is_json or (request.path == "/hub/oauth/authorize" and (site or origin))):
         abort(403)
 
 
 @app.after_request
 def headers(resp):
     h = resp.headers
-    h["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    h.setdefault("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
     h["X-Frame-Options"] = "DENY"
     h["X-Content-Type-Options"] = "nosniff"
     h["Referrer-Policy"] = "same-origin"
@@ -781,6 +792,157 @@ def repost_loop():
         time.sleep(60)
 
 
+# ---------------------------------------------------------------- Claude, for the schedule alone
+#
+# A connector at claude.ai: the owner adds the address /hub/mcp there, logs in here and allows it once. Claude then holds
+# keys that open /hub/mcp and nothing else. What it can do there is in claude.py. The sign-in is OAuth 2.1 with PKCE, as in
+# modelcontextprotocol.io/specification/2025-11-25/basic/authorization. There is one fixed client, because only the
+# callback addresses in claude.CALLBACKS are ever accepted, so nothing has to be stored for strangers who register.
+
+CODE_TIME, ACCESS_TIME, REFRESH_TIME = 300, 3600, 180 * 86400
+CLIENT = "claude"
+SCOPE = "schedule"
+
+
+def site_url():
+    return f"{request.headers.get('X-Forwarded-Proto', 'http')}://{request.host}/hub"
+
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def new_key(d, kind, uid, seconds, challenge="", back=""):
+    key = secrets.token_urlsafe(32)
+    d.execute("insert into claude_keys values (?,?,?,?,?,?)", (sha(key), kind, uid, int(time.time()) + seconds, challenge, back))
+    return key
+
+
+@app.get("/hub/.well-known/oauth-protected-resource")
+def claude_resource():
+    return jsonify(resource=site_url() + "/mcp", authorization_servers=[site_url()], scopes_supported=[SCOPE],
+                   bearer_methods_supported=["header"], resource_name="Tim's Hub schedule")
+
+
+@app.get("/hub/.well-known/openid-configuration")
+@app.get("/hub/.well-known/oauth-authorization-server")
+def claude_server():
+    u = site_url()
+    return jsonify(issuer=u, authorization_endpoint=u + "/oauth/authorize", token_endpoint=u + "/oauth/token",
+                   registration_endpoint=u + "/oauth/register", response_types_supported=["code"],
+                   grant_types_supported=["authorization_code", "refresh_token"], code_challenge_methods_supported=["S256"],
+                   token_endpoint_auth_methods_supported=["none"], scopes_supported=[SCOPE])
+
+
+@app.post("/hub/oauth/register")
+def claude_register():
+    back = body(dict).get("redirect_uris")
+    if not isinstance(back, list) or not back or not all(isinstance(b, str) and b in claude.CALLBACKS for b in back):
+        return jsonify(error="invalid_redirect_uri", error_description="Only Claude can connect here."), 400
+    return jsonify(client_id=CLIENT, redirect_uris=back, client_name="Claude", token_endpoint_auth_method="none",
+                   grant_types=["authorization_code", "refresh_token"], response_types=["code"]), 201
+
+
+def claude_page(inside, status=200):
+    page = ("<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<title>Connect Claude</title><link rel=stylesheet href=/hub/hub.css></head><body><main><section class=wrap>"
+            "<div class=card style='max-width:520px;margin:32px auto'>" + inside + "</div></section></main></body></html>")
+    # The answer to the form sends the browser on to Claude, which form-action has to allow.
+    return Response(page, status, mimetype="text/html", headers={
+        "Cache-Control": "no-store", "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; "
+        "script-src 'none'; form-action 'self' https://claude.ai https://claude.com"})
+
+
+@app.route("/hub/oauth/authorize", methods=["GET", "POST"])
+def claude_allow():
+    q = request.form if request.method == "POST" else request.args
+    back, state, challenge = q.get("redirect_uri", ""), q.get("state", ""), q.get("code_challenge", "")
+    if back not in claude.CALLBACKS or q.get("client_id") != CLIENT or q.get("response_type") != "code" \
+            or q.get("code_challenge_method") != "S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge) \
+            or q.get("resource", site_url() + "/mcp").rstrip("/") != site_url() + "/mcp":
+        return claude_page("<h2>This link doesn't work</h2><p>Start again from the connector in Claude.</p>", 400)
+    user = ask_login()
+    here = "/hub/oauth/authorize?" + urllib.parse.urlencode({k: q[k] for k in q if k != "answer"})
+    if not user:
+        return claude_page("<h2>Log in first</h2><p>Log in to the website, then come back to this page and continue.</p>"
+                           "<div class=row><a class=btnlink href=/login target=_blank rel=noopener>1. Log in</a> "
+                           f"<a href='{html.escape(here)}'>2. I'm logged in, continue</a></div>")
+    if not user["owner"]:
+        return claude_page("<h2>Only the owner can connect Claude</h2><p>You're logged in with another person's password.</p>", 403)
+    if request.method == "GET":
+        fields = "".join(f"<input type=hidden name='{html.escape(k)}' value='{html.escape(q[k])}'>" for k in q if k != "answer")
+        return claude_page(
+            "<h2>Let Claude use your schedule?</h2><p>Claude will be able to read, add, change and delete your Shorts slots and gym days. "
+            "It can see your friend's slots but not change them.</p><p>It can't open your sales, money, school or anything else in the hub.</p>"
+            f"<p class=muted>You'll be sent back to {html.escape(urllib.parse.urlsplit(back).hostname)}. You can disconnect it "
+            "any time in the hub under Tools, Backup and settings.</p>"
+            f"<form method=post action=/hub/oauth/authorize>{fields}<div class=row><button class=p name=answer value=yes>Allow</button>"
+            "<button name=answer value=no>Cancel</button></div></form>")
+    if q.get("answer") == "yes":
+        with Write() as d:
+            d.execute("delete from claude_keys where until<?", (int(time.time()),))
+            out = {"code": new_key(d, "code", user["id"], CODE_TIME, challenge, back)}
+    else:
+        out = {"error": "access_denied"}
+    return redirect(back + "?" + urllib.parse.urlencode({**out, "state": state} if state else out), 303)
+
+
+@app.post("/hub/oauth/token")
+def claude_token():
+    f, now = request.form, int(time.time())
+
+    def no(error):
+        return jsonify(error=error), 400
+
+    kind = {"authorization_code": "code", "refresh_token": "refresh"}.get(f.get("grant_type"))
+    if not kind:
+        return no("unsupported_grant_type")
+    with Write() as d:
+        old = d.execute("select * from claude_keys where hash=? and kind=? and until>?",
+                        (sha(f.get("code" if kind == "code" else "refresh_token", "")), kind, now)).fetchone()
+        if not old:
+            return no("invalid_grant")
+        if kind == "code":
+            d.execute("delete from claude_keys where hash=?", (old["hash"],))
+            proof = base64.urlsafe_b64encode(hashlib.sha256(f.get("code_verifier", "").encode()).digest()).rstrip(b"=").decode()
+            if not secrets.compare_digest(proof, old["challenge"]) or f.get("redirect_uri") != old["back"]:
+                return no("invalid_grant")
+        else:
+            # Each refresh key is replaced when used. The old one lasts two more minutes, in case the answer gets lost.
+            d.execute("update claude_keys set until=min(until,?) where hash=?", (now + 120, old["hash"]))
+        d.execute("delete from claude_keys where until<=?", (now,))
+        access, refresh = new_key(d, "access", old["uid"], ACCESS_TIME), new_key(d, "refresh", old["uid"], REFRESH_TIME)
+    r = jsonify(access_token=access, token_type="Bearer", expires_in=ACCESS_TIME, refresh_token=refresh, scope=SCOPE)
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.route("/hub/mcp", methods=["GET", "POST", "DELETE"])
+def claude_mcp():
+    kind, _, key = request.headers.get("Authorization", "").partition(" ")
+    row = kind.lower() == "bearer" and db().execute("select uid from claude_keys where hash=? and kind='access' and until>?",
+                                                    (sha(key.strip()), int(time.time()))).fetchone()
+    if not row:
+        return jsonify(error="invalid_token"), 401, {
+            "WWW-Authenticate": f'Bearer resource_metadata="{site_url()}/.well-known/oauth-protected-resource", scope="{SCOPE}"'}
+    if request.method != "POST":
+        return jsonify(error="Only POST is used here."), 405, {"Allow": "POST"}
+    out = claude.answer(request.get_json(silent=True), Write, row["uid"], meta("gap", 2))
+    if out is None:
+        return "", 202
+    set_meta("claude_at", time.time())
+    return jsonify(out)
+
+
+@app.route("/hub/api/claude", methods=["GET", "DELETE"])
+@owner_only
+def claude_info():
+    if request.method == "DELETE":
+        db().execute("delete from claude_keys")
+    on = db().execute("select 1 from claude_keys where kind='refresh' and until>?", (int(time.time()),)).fetchone()
+    return jsonify(on=bool(on), at=meta("claude_at") if on else None, url=site_url() + "/mcp")
+
+
 # ---------------------------------------------------------------- backups
 
 @app.get("/hub/api/backup")
@@ -817,6 +979,7 @@ def write_backup():
         dst.execute("delete from meta where k='buffer_key'")
         dst.executemany("delete from meta where k=?", [(k,) for k in BANK_KEYS + ("push_keys",)])
         dst.execute("delete from push_devices")             # useless without the key
+        dst.execute("delete from claude_keys")
         dst.commit()
         dst.execute("vacuum")
         if dst.execute("pragma integrity_check").fetchone()[0] != "ok":

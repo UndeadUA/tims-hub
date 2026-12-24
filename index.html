@@ -635,6 +635,15 @@
           <div id="storeInfo" class="muted"></div>
           <div id="usageInfo" class="muted" style="margin-top:6px"></div>
         </div>
+        <div class="card" id="claudeCard" hidden>
+          <h3>Claude and your schedule</h3>
+          <p id="claudeNow" role="status"></p>
+          <div id="claudeHow"><p class="muted">On <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">claude.ai under Connectors</a>, add a custom connector with this address, then press Connect and Allow.</p>
+            <input id="claudeUrl" readonly aria-label="Address for the connector">
+            <div class="row" style="margin-top:8px"><button id="claudeCopy">Copy address</button></div></div>
+          <p class="muted">Claude can read and change Shorts slots and gym days there. Nothing else in the hub is open to it.</p>
+          <div class="row"><button id="claudeOff" hidden>Disconnect Claude</button></div>
+        </div>
       </div>
     </div>
   </section>
@@ -1544,6 +1553,17 @@ HubSync.start({data:()=>DATA,status:t=>{$("sync").textContent=t},
   apply:cs=>{try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){}cs.forEach(emit);showBk()}});
 COLL.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));soon()}));
 db.doc("settings/main").onSnapshot(sn=>{S.settings=sn.exists?sn.data():{};soon()});
+
+/* ---- Claude connector ---- */
+async function showClaude(method){if(!HubSync.on)return;
+  try{const c=await HubSync.call("claude",method?{method,body:{}}:{});$("claudeCard").hidden=false;$("claudeUrl").value=c.url;$("claudeHow").hidden=c.on;$("claudeOff").hidden=!c.on;
+    $("claudeNow").textContent=c.on?"Connected."+(c.at?" Last used "+new Date(c.at*1000).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+".":""):"Not connected."}
+  catch(e){if(method)toast("Claude is still connected: "+e.message)}}
+$("claudeUrl").addEventListener("focus",e=>e.target.select());
+$("claudeCopy").addEventListener("click",()=>navigator.clipboard.writeText($("claudeUrl").value).then(()=>toast("Address copied.",false),()=>$("claudeUrl").focus()));
+$("claudeOff").addEventListener("click",()=>showClaude("DELETE"));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)showClaude()});
+showClaude();
 
 /* ---- backup ---- */
 const bkText=timetable=>JSON.stringify(Object.assign({app:"tims-hub",version:1,exported:new Date().toISOString(),data:DATA},timetable?{timetable}:{}));
