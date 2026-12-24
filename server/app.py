@@ -796,11 +796,11 @@ def repost_loop():
 #
 # A connector at claude.ai: the owner adds the address /hub/mcp there, logs in here and allows it once. Claude then holds
 # keys that open /hub/mcp and nothing else. What it can do there is in claude.py. The sign-in is OAuth 2.1 with PKCE, as in
-# modelcontextprotocol.io/specification/2025-11-25/basic/authorization. There is one fixed client, because only the
-# callback addresses in claude.CALLBACKS are ever accepted, so nothing has to be stored for strangers who register.
+# modelcontextprotocol.io/specification/2025-11-25/basic/authorization. Whatever client asks, only the
+# callback addresses in claude.CALLBACKS are ever accepted, so nothing has to be stored or looked up about it.
 
 CODE_TIME, ACCESS_TIME, REFRESH_TIME = 300, 3600, 180 * 86400
-CLIENT = "claude"
+CLIENT = re.compile(r"claude|https://(claude\.ai|claude\.com)/\S{1,200}")     # registered below, or Claude's own published identity
 SCOPE = "schedule"
 
 
@@ -831,7 +831,7 @@ def claude_server():
     return jsonify(issuer=u, authorization_endpoint=u + "/oauth/authorize", token_endpoint=u + "/oauth/token",
                    registration_endpoint=u + "/oauth/register", response_types_supported=["code"],
                    grant_types_supported=["authorization_code", "refresh_token"], code_challenge_methods_supported=["S256"],
-                   token_endpoint_auth_methods_supported=["none"], scopes_supported=[SCOPE])
+                   token_endpoint_auth_methods_supported=["none"], client_id_metadata_document_supported=True, scopes_supported=[SCOPE])
 
 
 @app.post("/hub/oauth/register")
@@ -839,7 +839,7 @@ def claude_register():
     back = body(dict).get("redirect_uris")
     if not isinstance(back, list) or not back or not all(isinstance(b, str) and b in claude.CALLBACKS for b in back):
         return jsonify(error="invalid_redirect_uri", error_description="Only Claude can connect here."), 400
-    return jsonify(client_id=CLIENT, redirect_uris=back, client_name="Claude", token_endpoint_auth_method="none",
+    return jsonify(client_id="claude", redirect_uris=back, client_name="Claude", token_endpoint_auth_method="none",
                    grant_types=["authorization_code", "refresh_token"], response_types=["code"]), 201
 
 
@@ -857,7 +857,7 @@ def claude_page(inside, status=200):
 def claude_allow():
     q = request.form if request.method == "POST" else request.args
     back, state, challenge = q.get("redirect_uri", ""), q.get("state", ""), q.get("code_challenge", "")
-    if back not in claude.CALLBACKS or q.get("client_id") != CLIENT or q.get("response_type") != "code" \
+    if back not in claude.CALLBACKS or not CLIENT.fullmatch(q.get("client_id", "")) or q.get("response_type") != "code" \
             or q.get("code_challenge_method") != "S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge) \
             or q.get("resource", site_url() + "/mcp").rstrip("/") != site_url() + "/mcp":
         return claude_page("<h2>This link doesn't work</h2><p>Start again from the connector in Claude.</p>", 400)
