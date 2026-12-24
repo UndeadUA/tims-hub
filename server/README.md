@@ -12,6 +12,7 @@ Install with `sudo bash server/setup.sh` after BrickRadar's setup. Then:
 - If the server is lost and set up again, each of the owner's devices sends its copy of the private data back by itself. The timetable comes back by importing an exported file.
 - Revolut is connected in the Money tab, through Enable Banking's free mode for one's own accounts (`bank.py`). The permission lasts up to 180 days, then the owner confirms again. The key stays on the server and is left out of backups. The hub checks every 6 hours and when the tab is opened.
 - Vinted reposts: the Chrome extension sends the owner's listings when they open their Vinted profile. `repost.py` decides what is due, and `push.py` notifies the owner's devices, only while something is due. The key for that is made on the server and left out of backups, so after a restore notifications have to be turned on again.
+- Claude can use the schedule (Shorts slots and gym days) through a connector at claude.ai with the address `/hub/mcp`. The owner logs in and allows it once. `claude.py` holds everything Claude can do there, and nothing else in the hub is open to it. Only hashes of its keys are stored, and they are left out of backups. Disconnect it under Tools, Backup and settings.
 - The Buffer key is entered under Shorts. It stays on the server and is left out of backups.
 
 To put a nightly copy back:
