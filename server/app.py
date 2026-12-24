@@ -999,4 +999,6 @@ if __name__ == "__main__":
         from waitress import serve
         threading.Thread(target=bank_loop, daemon=True).start()
         threading.Thread(target=repost_loop, daemon=True).start()
-        serve(app, host="127.0.0.1", port=PORT, threads=8, ident=None)
+        # Without this, waitress drops what Caddy says about the visitor, and every address the hub gives out starts with http.
+        serve(app, host="127.0.0.1", port=PORT, threads=8, ident=None, trusted_proxy="127.0.0.1",
+              trusted_proxy_headers={"x-forwarded-proto", "x-forwarded-for"})
