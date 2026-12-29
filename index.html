@@ -74,7 +74,7 @@
     <h2>LEGO</h2>
     <div class="stats" id="legoStats" style="margin-top:16px"></div>
     <div class="subnav" data-group="lego">
-      <button data-sub="stock">Stock</button><button data-sub="repost">Repost</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="lot">Lot splitter</button><button data-sub="tax">Tax limits</button>
+      <button data-sub="stock">Stock</button><button data-sub="sales">Sales by year</button><button data-sub="repost">Repost</button><button data-sub="stats">Analytics</button><button data-sub="calc">Fee calculator</button><button data-sub="list">Listing writer</button><button data-sub="scan">Buy-scanner</button><button data-sub="hunt">Hunt list</button><button data-sub="lot">Lot splitter</button><button data-sub="tax">Tax limits</button>
     </div>
 
     <div class="sub" data-group="lego" data-sub="stock">
@@ -93,6 +93,7 @@
             <label>Listed on<input id="l_listed" type="date"></label>
             <label>Sold on<input id="l_date" type="date"></label>
             <label>Bought from<input id="l_src" placeholder="Kleinanzeigen, flea market…" autocomplete="off"></label>
+            <label>Type<select id="l_kind"><option value="">LEGO</option><option value="other">Not LEGO</option></select></label>
             <label>Condition<select id="l_cond"><option value="">–</option><option>New / sealed</option><option>Used, complete</option><option>Used, incomplete</option></select></label>
           </div>
           <label style="margin-top:10px">Notes<input id="l_note" autocomplete="off"></label>
@@ -125,6 +126,9 @@
         <div class="row" style="margin-top:8px"><span class="muted" id="legoCount"></span><button class="s" id="legoMore" hidden>Show more</button></div>
       </div>
     </div>
+
+    <!-- drawn by sales.js -->
+    <div class="sub" data-group="lego" data-sub="sales" hidden><div id="salesApp" style="margin-top:10px"></div></div>
 
     <!-- drawn by repost.js -->
     <div class="sub" data-group="lego" data-sub="repost" hidden><div id="repostApp" style="margin-top:10px"></div></div>
@@ -657,6 +661,7 @@
 <script src="gym.js"></script>
 <script src="money.js"></script>
 <script src="repost.js"></script>
+<script src="sales.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -682,8 +687,8 @@ function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v="home";
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
   window.scrollTo(0,0)}
 window.addEventListener("hashchange",route);route();
-// Where a notification leads.
-function linked(){if(location.hash==="#repost")goSub("lego","lego","repost")}
+// Links straight to a page inside the LEGO tab: #repost is where a notification leads, #sales is the sales by year.
+function linked(){const h=location.hash;if(h==="#repost"||h==="#sales")goSub("lego","lego",h.slice(1))}
 window.addEventListener("hashchange",linked);
 /* ---- sub tabs inside a view ---- */
 function showSub(g,name){const btns=[...document.querySelectorAll(`.subnav[data-group="${g}"] button`)];
@@ -729,7 +734,7 @@ function renderHome(){
   const n=legoNums(),abi=S.settings.abiDate,today=localDate();
   const abiTxt=abi?Math.max(0,daysBetween(today,abi))+" days":"Set date";
   const due=dueCards("").length,nextEx=S.exams.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  $("homeStats").innerHTML=stat(eur(n.monthProfit),"LEGO profit this month")+(S.settings.salesGoal?stat(Math.round(n.sold.filter(p=>String(p.date||"").startsWith(today.slice(0,7))).reduce((t,p)=>t+(p.sold||0),0)/S.settings.salesGoal*100)+"%","of "+eur(S.settings.salesGoal)+" sales goal"):stat(String(n.held.length),"LEGO items held"))+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"")+(HubMoney.homeStat()?stat(...HubMoney.homeStat()):"");
+  $("homeStats").innerHTML=stat(eur(n.sum(n.yearSold,"sold")),"sold in "+n.yr)+stat(eur(n.monthProfit),"sales profit this month")+(S.settings.salesGoal?stat(Math.round(n.sold.filter(p=>String(p.date||"").startsWith(today.slice(0,7))).reduce((t,p)=>t+(p.sold||0),0)/S.settings.salesGoal*100)+"%","of "+eur(S.settings.salesGoal)+" sales goal"):stat(String(n.held.length),"LEGO items held"))+stat(nextEx?(daysBetween(today,nextEx.date)||"Today")+(daysBetween(today,nextEx.date)?" days":""):abiTxt,nextEx?"to "+nextEx.subject+" "+nextEx.kind:"to the Abitur")+stat(streak()+" days","guitar streak")+(due?stat(String(due),"flashcards due"):"")+(HubMoney.homeStat()?stat(...HubMoney.homeStat()):"");
   const open=S.todos.filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.createdAt-b.createdAt),done=S.todos.filter(t=>t.done).sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(-5);
   const dueTxt=t=>{if(!t.due||t.done)return"";const k=daysBetween(today,t.due);return ` <span class="pill" style="${k<0?"background:var(--red);color:#fff":""}">${k<0?(-k)+"d late":k===0?"today":k===1?"tomorrow":parseDay(t.due).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}</span>`};
   $("todoList").innerHTML=open.concat(done).map(t=>`<li class="${t.done?"done":""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done?"checked":""} style="width:22px;min-height:22px" aria-label="Done"><span>${esc(t.text)}${dueTxt(t)}</span><button class="s" data-tdel="${esc(t.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">Nothing yet.</li>`;
@@ -770,12 +775,12 @@ const LF=["ref","name","status","plat","buy","ask","sold","fees","listed","date"
 function fillForm(p){editId=p?p.id:null;
   $("l_ref").value=p?.ref||"";$("l_name").value=p?.name||"";$("l_status").value=p?.status||"In stock";$("l_plat").value=p?.platform||"";
   ["buy","ask","sold","fees"].forEach(k=>$("l_"+k).value=p&&typeof p[k]==="number"?String(p[k]).replace(".",","):"");
-  $("l_listed").value=p?.listed||"";$("l_date").value=p?.date||"";$("l_src").value=p?.src||"";$("l_cond").value=p?.cond||"";$("l_note").value=p?.note||"";
+  $("l_listed").value=p?.listed||"";$("l_date").value=p?.date||"";$("l_src").value=p?.src||"";$("l_cond").value=p?.cond||"";$("l_kind").value=p?.kind||"";$("l_note").value=p?.note||"";
   setTimeout(upLinks,0);
   $("legoFormTitle").textContent=p?"Edit item":"Add item";$("legoSave").textContent=p?"Save":"Add item";
   $("legoCancel").hidden=$("legoDel").hidden=!p;$("legoDel").textContent="Delete";$("legoDel").dataset.armed=""}
 $("legoForm").addEventListener("submit",e=>{e.preventDefault();
-  const o={ref:$("l_ref").value.trim(),name:$("l_name").value.trim(),status:$("l_status").value,platform:$("l_plat").value,listed:$("l_listed").value,date:$("l_date").value,src:$("l_src").value.trim(),cond:$("l_cond").value,note:$("l_note").value.trim()};
+  const o={ref:$("l_ref").value.trim(),name:$("l_name").value.trim(),status:$("l_status").value,platform:$("l_plat").value,listed:$("l_listed").value,date:$("l_date").value,src:$("l_src").value.trim(),cond:$("l_cond").value,kind:$("l_kind").value,note:$("l_note").value.trim()};
   if(!o.name)return;
   ["buy","ask","sold","fees"].forEach(k=>{const n=num($("l_"+k).value);if(n!=null)o[k]=n});
   if(o.status==="Sold"&&!o.date)o.date=localDate();
@@ -835,7 +840,7 @@ function renderLego(){
   const today=localDate();
   $("legoRows").innerHTML=rows.slice(0,legoLimit).map(p=>{const pr=profit(p),stale=p.status==="Listed"&&p.listed&&daysBetween(p.listed,today)>=30;
     const ref=p.ref?`<a href="https://www.bricklink.com/v2/search.page?q=${encodeURIComponent(p.ref)}" target="_blank" rel="noopener">${esc(p.ref)}</a> · `:"";
-    return `<tr><td>${ref}${esc(p.name)}${stale?' <span class="pill">repost</span>':""}${p.note?`<br><small class="muted">${esc(p.note)}</small>`:""}</td><td>${esc(p.status)}${p.platform?" · "+esc(p.platform):""}${p.status==="Sold"&&p.date?`<br><small class="muted">${esc(p.date)}</small>`:""}</td><td class="n">${eur(p.buy)}</td><td class="n">${eur(p.status==="Sold"?p.sold:p.ask)}</td><td class="n ${pr==null?"":pr>=0?"pos":"neg"}">${pr==null?"–":eur(pr)}</td><td class="n" style="white-space:nowrap">${p.status!=="Sold"?`<button class="s" data-sell="${esc(p.id)}">Sold</button> `:""}<button class="s" data-edit="${esc(p.id)}">Edit</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">${S.lego.length?"Nothing matches.":"No items yet. Add your first one above."}</td></tr>`;
+    return `<tr><td>${ref}${esc(p.name)}${p.kind==="other"?' <span class="pill">Not LEGO</span>':""}${stale?' <span class="pill">repost</span>':""}${p.note?`<br><small class="muted">${esc(p.note)}</small>`:""}</td><td>${esc(p.status)}${p.platform?" · "+esc(p.platform):""}${p.status==="Sold"&&p.date?`<br><small class="muted">${esc(p.date)}</small>`:""}</td><td class="n">${eur(p.buy)}</td><td class="n">${eur(p.status==="Sold"?p.sold:p.ask)}</td><td class="n ${pr==null?"":pr>=0?"pos":"neg"}">${pr==null?"–":eur(pr)}</td><td class="n" style="white-space:nowrap">${p.status!=="Sold"?`<button class="s" data-sell="${esc(p.id)}">Sold</button> `:""}<button class="s" data-edit="${esc(p.id)}">Edit</button></td></tr>`}).join("")||`<tr><td colspan="6" class="muted">${S.lego.length?"Nothing matches.":"No items yet. Add your first one above."}</td></tr>`;
   $("legoCount").textContent=rows.length?`${Math.min(rows.length,legoLimit)} of ${rows.length}`:"";
   $("legoMore").hidden=rows.length<=legoLimit;
   $("lgPick").innerHTML=`<option value="">Or pick from stock…</option>`+S.lego.filter(p=>p.status!=="Sold").map(p=>`<option value="${esc(p.id)}">${esc((p.ref?p.ref+" ":"")+p.name)}</option>`).join("");
@@ -895,7 +900,7 @@ $("vintedUrl").addEventListener("change",()=>{const raw=$("vintedUrl").value.tri
   $("vintedMsg").hidden=!bad;$("vintedMsg").textContent=bad?"That's not a Vinted address. Copy it from your profile page on Vinted.":"";if(bad)return;
   S.settings.vintedUrl=v;put("settings","main",S.settings);if(v)toast("Saved. The 30+ days line on Home now opens your Vinted profile.")});
 $("csvBtn").addEventListener("click",()=>{
-  const cols=["ref","name","status","platform","src","cond","buy","ask","sold","fees","listed","date","note"];
+  const cols=["ref","name","status","platform","kind","src","cond","buy","ask","sold","fees","listed","date","note"];
   const q=v=>{v=v==null?"":String(v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const csv=[cols.concat("profit").join(";")].concat(S.lego.map(p=>cols.map(c=>typeof p[c]==="number"?String(p[c]).replace(".",","):q(p[c])).concat(profit(p)==null?"":profit(p).toFixed(2).replace(".",",")).join(";"))).join("\n");
   download("\ufeff"+csv,"lego-"+localDate()+".csv","text/csv")});
@@ -1223,7 +1228,7 @@ function renderMoney(){
   $("mStats").innerHTML=stat(eur(mine),"my balance")+stat(eur(spent.reduce((t,m)=>t+m.amt,0)),"I spent this month")+stat(eur(pot),"LEGO business balance");
   renderBudget(spent);
   const lp=legoNums();const yr=lp.yearSold;
-  $("splitOut").innerHTML=`<div class="kv"><span>Known LEGO profit, all time</span><b>${eur(lp.totalProfit)}</b></div><div class="kv"><span>Sales revenue ${lp.yr}</span><b>${eur(yr.reduce((t,p)=>t+(p.sold||0),0))}</b></div><div class="kv"><span>Money logged as LEGO business</span><b>${eur(pot)}</b></div><p class="muted">Log LEGO buys and payouts as "LEGO business" to keep them apart from your own spending.</p>`;
+  $("splitOut").innerHTML=`<div class="kv"><span>Known sales profit, all time</span><b>${eur(lp.totalProfit)}</b></div><div class="kv"><span>Sales revenue ${lp.yr}</span><b>${eur(yr.reduce((t,p)=>t+(p.sold||0),0))}</b></div><div class="kv"><span>Money logged as LEGO business</span><b>${eur(pot)}</b></div><p class="muted">Log LEGO buys and payouts as "LEGO business" to keep them apart from your own spending.</p>`;
   $("mList").innerHTML=M.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.createdAt-a.createdAt).slice(0,10).map(m=>`<li><span>${esc(m.date)} · ${esc(m.cat)}${m.note?" · "+esc(m.note):""}${m.who==="lego"?" · pot":""}</span><b class="${m.type==="in"?"pos":"neg"}">${m.type==="in"?"+":"−"}${eur(m.amt)}</b><button class="s" data-mdel="${esc(m.id)}" aria-label="Delete">×</button></li>`).join("")||`<li class="muted">No entries yet.</li>`;
 }
 
@@ -1378,7 +1383,7 @@ function renderWeek(){const today=localDate(),wk=Date.now()-7*864e5,in7=d=>d&&da
   const study=S.study.filter(x=>x.createdAt>wk).reduce((t,x)=>t+x.minutes,0),gtr=S.practice.filter(p=>in7(p.day)).reduce((t,p)=>t+p.minutes,0);
   const gym=new Set(S.workouts.map(w=>w.day).concat(S.gymdays.filter(g=>g.done).map(g=>g.id)).filter(in7)).size,drv=S.drive.filter(d=>in7(d.date)&&d.kind!=="Theory").length;
   const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min";
-  const rows=[["LEGO sold",sold.length?`${sold.length} · ${eur(sold.reduce((t,p)=>t+p.sold,0))}`:"0"],["Studied",hm(study)],["Guitar",hm(gtr)],["Gym days",String(gym)],["I spent",eur(spent)]];
+  const rows=[["Sold",sold.length?`${sold.length} · ${eur(sold.reduce((t,p)=>t+p.sold,0))}`:"0"],["Studied",hm(study)],["Guitar",hm(gtr)],["Gym days",String(gym)],["I spent",eur(spent)]];
   if(S.drive.length)rows.push(["Driving lessons",String(drv)]);
   $("week").innerHTML=rows.map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}
 
@@ -1511,7 +1516,7 @@ $("exRows").addEventListener("click",e=>{const id=e.target.dataset.explan;if(!id
   put("exams",id,Object.assign(strip(x),{planned:true}));toast(`Added ${n} review to-dos.`,false)});
 
 /* ---- render all ---- */
-const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},money:()=>{HubMoney.render();renderMoney()},life:()=>{renderDrive();renderHabits()},gym:()=>{HubGym.render();renderGym()},tools:renderGame};
+const R={home:()=>{renderHome();renderWeek()},lego:()=>{renderLego();HubSales.draw();renderHunt();renderGoal()},school:()=>{renderSchool();renderAbi();renderExams();renderCards();renderGradePlan()},guitar:()=>{renderGuitar();renderSongs();ccShow()},money:()=>{HubMoney.render();renderMoney()},life:()=>{renderDrive();renderHabits()},gym:()=>{HubGym.render();renderGym()},tools:renderGame};
 function renderAll(){Object.values(R).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 let rq=0;function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;renderAll()})}
 renderAll();
@@ -1527,6 +1532,13 @@ HubGym.mount($("gymApp"),{S,put,add,num,toast,edit:$("gymEdit")});
 
 /* ---- Money ---- */
 HubMoney.mount($("moneyApp"),{S,put,add,del,num,eur,esc,toast,localDate,changed:soon});
+
+/* ---- Sales by year ---- */
+const legoEdit=p=>{goSub("lego","lego","stock");fillForm(p);setTimeout(()=>$("legoForm").scrollIntoView({block:"center"}),60)};
+HubSales.mount($("salesApp"),{S,esc,eur,stat,profit,localDate,
+  edit:id=>{const p=S.lego.find(x=>x.id===id);if(p)legoEdit(p)},
+  addSale:()=>{legoEdit(null);$("l_status").value="Sold";$("l_date").value=localDate()},
+  fill:()=>{goSub("lego","lego","stock");setTimeout(()=>$("costCard").scrollIntoView({block:"start"}),60)}});
 
 /* ---- When to repost on Vinted ---- */
 HubRepost.mount($("repostApp"),{esc,eur,toast,link:()=>vintedLink(S.settings.vintedUrl),changed:soon});
